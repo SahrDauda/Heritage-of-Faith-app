@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/constants/external_links.dart';
 import '../../core/models/post.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -53,13 +53,8 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
     _textScale = widget.storage?.getArticleTextScale() ?? 1.0;
   }
 
-  void _shareArticle() {
-    final url = widget.post.slug.isNotEmpty
-        ? 'https://hofng.org/${widget.post.slug}/'
-        : ExternalLinks.blog;
-    Share.share(
-      'Read "${widget.post.title}" on the Heritage of Faith Church Blog:\n$url',
-    );
+  void _shareArticle(BuildContext context) {
+    AppShare.shareArticle(context, widget.post);
   }
 
   void _openInBrowser() {
@@ -110,10 +105,12 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
               );
             },
           ),
-          IconButton(
-            icon: Icon(LucideIcons.share2, color: colors.textPrimary),
-            tooltip: 'Share',
-            onPressed: _shareArticle,
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: Icon(LucideIcons.share2, color: colors.textPrimary),
+              tooltip: 'Share',
+              onPressed: () => _shareArticle(btnCtx),
+            ),
           ),
           IconButton(
             icon: Icon(LucideIcons.externalLink, color: colors.brand),
@@ -247,16 +244,18 @@ class _ArticleReaderScreenState extends State<ArticleReaderScreen> {
                       style: AppTypography.bodyMedium(color: colors.textSecondary),
                     ),
                     const SizedBox(height: AppSpacing.s16),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colors.brand,
-                        foregroundColor: AppColors.white,
-                        minimumSize: const Size(double.infinity, 44),
-                        shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
+                    Builder(
+                      builder: (btnCtx) => ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colors.brand,
+                          foregroundColor: AppColors.white,
+                          minimumSize: const Size(double.infinity, 44),
+                          shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
+                        ),
+                        icon: const Icon(LucideIcons.share2, size: 16, color: AppColors.white),
+                        label: Text('Share this Article', style: AppTypography.labelMedium(color: AppColors.white)),
+                        onPressed: () => _shareArticle(btnCtx),
                       ),
-                      icon: const Icon(LucideIcons.share2, size: 16, color: AppColors.white),
-                      label: Text('Share this Article', style: AppTypography.labelMedium(color: AppColors.white)),
-                      onPressed: _shareArticle,
                     ),
                   ],
                 ),

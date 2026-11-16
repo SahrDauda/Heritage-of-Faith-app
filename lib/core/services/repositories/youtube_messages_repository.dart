@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import '../../constants/external_links.dart';
 import '../api/dio_client.dart';
 import '../storage/local_storage.dart';
 import '../../models/message.dart';
@@ -22,6 +23,25 @@ class YouTubeMessagesRepository implements MessagesRepository {
 
   static const String hofMixlrAudioStreamUrl = 'https://listen.mixlr.com/8ab52fbebd925e2c2e98f8aa6d66028b';
   static const String hofMixlrChannelUrl = 'https://hofchurchglobal.mixlr.com';
+
+  /// Resolves the canonical YouTube playlist ID for [seriesId], if known.
+  static String? playlistIdForSeries(String seriesId) {
+    final mapped = seriesPlaylistIds[seriesId];
+    if (mapped != null && mapped.isNotEmpty) return mapped;
+    if (seriesId.startsWith('series_PL') && seriesId.length > 7) {
+      return seriesId.substring(7);
+    }
+    return null;
+  }
+
+  /// Canonical YouTube playlist URL for [seriesId], falling back to the HOF channel.
+  static String playlistUrlForSeries(String seriesId) {
+    final playlistId = playlistIdForSeries(seriesId);
+    if (playlistId != null && playlistId.isNotEmpty) {
+      return 'https://www.youtube.com/playlist?list=$playlistId';
+    }
+    return ExternalLinks.youtube;
+  }
 
   static const Map<String, String> seriesPlaylistIds = {
     'series_PLFbBUtUoNrNk': 'PLFbBUtUoNrNk',

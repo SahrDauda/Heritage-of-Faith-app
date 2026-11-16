@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/models/message.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -109,14 +109,12 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
               );
             },
           ),
-          IconButton(
-            icon: Icon(LucideIcons.share2, color: colors.textSecondary),
-            tooltip: 'Share',
-            onPressed: () {
-              Share.share(
-                'Watch or listen to "${widget.message.title}" by ${widget.message.speaker}.\nScripture: ${widget.message.scriptureRef} ${widget.message.scriptureTranslation}\nHeritage of Faith Church',
-              );
-            },
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: Icon(LucideIcons.share2, color: colors.textSecondary),
+              tooltip: 'Share',
+              onPressed: () => AppShare.shareMessage(btnCtx, widget.message),
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -190,10 +188,7 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                     '${widget.message.speaker} • $dateFormatted',
                     style: AppTypography.bodyMedium(color: colors.textSecondary),
                   ),
-                  if (widget.message.scriptureRef.isNotEmpty &&
-                      !widget.message.scriptureRef.toLowerCase().contains('scripture focus') &&
-                      !widget.message.scriptureRef.toLowerCase().contains('broadcast') &&
-                      !widget.message.scriptureRef.toLowerCase().contains('audio message')) ...[
+                  if (widget.message.hasDisplayableScripture) ...[
                     const SizedBox(height: AppSpacing.s12),
                     // Scripture Chip (tappable to view Scripture Sheet)
                     InkWell(
@@ -225,24 +220,37 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                   const SizedBox(height: AppSpacing.s16),
                   // Media Actions: Watch Video AND Listen Audio available for every title
                   if (widget.message.hasVideo) ...[
-                    Row(
+                    Wrap(
+                      spacing: AppSpacing.s8,
+                      runSpacing: AppSpacing.s8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _playVideo,
-                            icon: const Icon(LucideIcons.playSquare, size: 18, color: AppColors.white),
-                            label: Text('Watch Video', style: AppTypography.labelLarge(color: AppColors.white)),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                          ),
+                          onPressed: _playVideo,
+                          icon: const Icon(LucideIcons.playSquare, size: 18, color: AppColors.white),
+                          label: Text(
+                            'Watch Video',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge(color: AppColors.white),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.s12),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _playAudio,
-                            icon: Icon(LucideIcons.headphones, size: 18, color: colors.brand),
-                            label: Text('Listen Audio', style: AppTypography.labelLarge(color: colors.brand)),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                          ),
+                          onPressed: _playAudio,
+                          icon: Icon(LucideIcons.headphones, size: 18, color: colors.brand),
+                          label: Text(
+                            'Listen Audio',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge(color: colors.brand),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.s8),
                         DownloadButton(
                           message: widget.message,
                           downloadManager: widget.downloadManager,
@@ -286,6 +294,25 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                       label: Text(
                         'Listen on HOF Mixlr Channel',
                         style: AppTypography.labelMedium(color: colors.brand),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Builder(
+                      builder: (btnCtx) => OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                        ),
+                        onPressed: () => AppShare.shareMessage(btnCtx, widget.message),
+                        icon: Icon(LucideIcons.share2, size: 16, color: colors.brand),
+                        label: Text(
+                          widget.message.hasVideo ? 'Share Video' : 'Share Message',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelMedium(color: colors.brand),
+                        ),
                       ),
                     ),
                   ),

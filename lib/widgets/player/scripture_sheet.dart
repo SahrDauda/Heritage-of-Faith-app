@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/models/message.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -128,13 +128,15 @@ class ScriptureSheet extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpacing.s12),
                 Expanded(
-                  child: ElevatedButton.icon(
-                    icon: const Icon(LucideIcons.share2, size: 18, color: AppColors.white),
-                    label: Text('Share', style: AppTypography.labelLarge(color: AppColors.white)),
-                    onPressed: () {
-                      Share.share('“$_sampleVerseText” — $fullReference via Heritage of Faith app');
-                      Navigator.of(context).pop();
-                    },
+                  child: Builder(
+                    builder: (btnCtx) => ElevatedButton.icon(
+                      icon: const Icon(LucideIcons.share2, size: 18, color: AppColors.white),
+                      label: Text('Share', style: AppTypography.labelLarge(color: AppColors.white)),
+                      onPressed: () {
+                        AppShare.shareScripture(btnCtx, message, _sampleVerseText);
+                        Navigator.of(context).pop();
+                      },
+                    ),
                   ),
                 ),
               ],

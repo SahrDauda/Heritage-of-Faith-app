@@ -5,6 +5,7 @@ import '../../core/models/series.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -157,6 +158,16 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
           tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
         ),
+        actions: [
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: Icon(LucideIcons.share2, color: colors.textSecondary),
+              tooltip: 'Share Series',
+              onPressed: () => AppShare.shareSeries(btnCtx, widget.series),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: NotificationListener<ScrollNotification>(
         onNotification: (ScrollNotification scrollInfo) {

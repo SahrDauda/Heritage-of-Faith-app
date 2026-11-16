@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/constants/external_links.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -21,6 +22,15 @@ class AboutChurchScreen extends StatelessWidget {
           'About HOF Church',
           style: AppTypography.titleMedium(color: colors.textPrimary),
         ),
+        actions: [
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: Icon(LucideIcons.share2, color: colors.textPrimary),
+              tooltip: 'Share Heritage of Faith Church',
+              onPressed: () => AppShare.shareChurch(btnCtx),
+            ),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: AppSpacing.screenPaddingAll,

@@ -17,6 +17,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/services/repositories/messages_repository.dart';
 import '../../core/services/repositories/youtube_messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../widgets/common/linkable_text.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
@@ -449,12 +450,19 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         style: AppTypography.titleMedium(color: colors.textPrimary),
       ),
       actions: [
+        Builder(
+          builder: (btnCtx) => IconButton(
+            icon: Icon(LucideIcons.share2, color: colors.textPrimary),
+            tooltip: 'Share Video',
+            onPressed: () => AppShare.shareMessage(btnCtx, widget.message),
+          ),
+        ),
         IconButton(
           icon: Icon(LucideIcons.externalLink, color: colors.brand),
           tooltip: 'Open in YouTube',
           onPressed: () {
-            final ytUrl = widget.message.youtubeVideoId.isNotEmpty
-                ? 'https://www.youtube.com/watch?v=${widget.message.youtubeVideoId}'
+            final ytUrl = widget.message.youtubeWatchUrl.isNotEmpty
+                ? widget.message.youtubeWatchUrl
                 : ExternalLinks.youtube;
             ExternalLinkSheet.show(
               context,
@@ -482,14 +490,56 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             '${widget.message.speaker} • ${widget.message.dateFormatted}',
             style: AppTypography.bodyMedium(color: colors.textSecondary),
           ),
+          const SizedBox(height: AppSpacing.s12),
+          Wrap(
+            spacing: AppSpacing.s8,
+            runSpacing: AppSpacing.s8,
+            children: [
+              Builder(
+                builder: (btnCtx) => OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                    side: BorderSide(color: colors.border),
+                  ),
+                  icon: Icon(LucideIcons.share2, size: 16, color: colors.brand),
+                  label: Text(
+                    widget.message.hasVideo ? 'Share Video' : 'Share Message',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelMedium(color: colors.brand),
+                  ),
+                  onPressed: () => AppShare.shareMessage(btnCtx, widget.message),
+                ),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                  side: BorderSide(color: colors.border),
+                ),
+                icon: Icon(LucideIcons.externalLink, size: 16, color: colors.brand),
+                label: Text(
+                  'Open on YouTube',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelMedium(color: colors.brand),
+                ),
+                onPressed: () {
+                  final ytUrl = widget.message.youtubeWatchUrl.isNotEmpty
+                      ? widget.message.youtubeWatchUrl
+                      : ExternalLinks.youtube;
+                  ExternalLinkSheet.show(
+                    context,
+                    url: ytUrl,
+                    destinationName: 'YouTube',
+                  );
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.s16),
 
           // Scripture Reference Card (only shown if a valid dynamic scripture reference exists)
-          if (widget.message.scriptureRef.isNotEmpty &&
-              !widget.message.scriptureRef.toLowerCase().contains('scripture focus') &&
-              !widget.message.scriptureRef.toLowerCase().contains('broadcast') &&
-              !widget.message.scriptureRef.toLowerCase().contains('audio message') &&
-              widget.message.scriptureRef.toLowerCase() != 'scripture') ...[
+          if (widget.message.hasDisplayableScripture) ...[
             Container(
               decoration: BoxDecoration(
                 color: colors.surface,
@@ -611,11 +661,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Widget _buildCompactVideoRow(Message m, HOFColors colors) {
     final dateFormatted = DateFormat('MMM d, yyyy').format(m.date);
-    final hasValidScripture = m.scriptureRef.isNotEmpty &&
-        !m.scriptureRef.toLowerCase().contains('scripture focus') &&
-        !m.scriptureRef.toLowerCase().contains('broadcast') &&
-        !m.scriptureRef.toLowerCase().contains('audio message') &&
-        m.scriptureRef.toLowerCase() != 'scripture';
+    final hasValidScripture = m.hasDisplayableScripture;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.s8),
@@ -733,6 +779,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                         ),
                       ],
                     ],
+                  ),
+                ),
+                Builder(
+                  builder: (btnCtx) => IconButton(
+                    icon: Icon(LucideIcons.share2, size: 18, color: colors.textSecondary),
+                    tooltip: 'Share Video',
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: () => AppShare.shareMessage(btnCtx, m),
                   ),
                 ),
               ],

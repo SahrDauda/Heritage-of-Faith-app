@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/constants/external_links.dart';
 import '../../core/models/announcement.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -31,31 +31,6 @@ class DevotionalSheet extends StatelessWidget {
         .map((p) => p.trim())
         .where((p) => p.isNotEmpty)
         .toList();
-  }
-
-  String _sharePayload() {
-    final buf = StringBuffer()..writeln(devotional.title);
-    if (devotional.scriptureRef != null &&
-        devotional.scriptureRef!.isNotEmpty) {
-      buf.writeln(devotional.scriptureRef);
-    }
-    if (devotional.scriptureText != null &&
-        devotional.scriptureText!.isNotEmpty) {
-      buf.writeln(devotional.scriptureText);
-    }
-    buf
-      ..writeln()
-      ..writeln((devotional.fullText ?? devotional.body).trim());
-    if (devotional.prayer != null && devotional.prayer!.isNotEmpty) {
-      buf
-        ..writeln()
-        ..writeln('PRAYER')
-        ..writeln(devotional.prayer!.trim());
-    }
-    buf
-      ..writeln()
-      ..write(devotional.sourceUrl ?? devotional.actionUrl ?? ExternalLinks.telegram);
-    return buf.toString().trim();
   }
 
   @override
@@ -112,16 +87,19 @@ class DevotionalSheet extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Share devotional',
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: Icon(
-                      LucideIcons.share2,
-                      size: 20,
-                      color: colors.textSecondary,
+                  Builder(
+                    builder: (btnCtx) => IconButton(
+                      tooltip: 'Share devotional',
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      icon: Icon(
+                        LucideIcons.share2,
+                        size: 20,
+                        color: colors.textSecondary,
+                      ),
+                      onPressed: () =>
+                          AppShare.shareDevotional(btnCtx, devotional),
                     ),
-                    onPressed: () => Share.share(_sharePayload()),
                   ),
                   IconButton(
                     tooltip: 'Close devotional',

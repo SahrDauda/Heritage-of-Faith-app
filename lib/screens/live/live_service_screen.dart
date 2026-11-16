@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
-import '../../core/constants/external_links.dart';
 import '../../core/models/live_status.dart';
 import '../../core/models/message.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/live_repository.dart';
 import '../../core/services/repositories/messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -476,6 +476,13 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
             style: AppTypography.titleMedium(color: colors.textPrimary),
           ),
           actions: [
+            Builder(
+              builder: (btnCtx) => IconButton(
+                icon: Icon(LucideIcons.share2, color: colors.textSecondary, size: 20),
+                tooltip: 'Share Live Stream',
+                onPressed: () => AppShare.shareLiveStatus(btnCtx, _liveStatus),
+              ),
+            ),
             IconButton(
               icon: Icon(
                 MediaQuery.of(context).orientation == Orientation.landscape
@@ -750,15 +757,33 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
             icon: const Icon(LucideIcons.externalLink, size: 18),
             label: const Text('Open in YouTube App'),
             onPressed: () {
-              final url = (_liveStatus.youtubeVideoId != null && _liveStatus.youtubeVideoId!.isNotEmpty)
-                  ? 'https://www.youtube.com/watch?v=${_liveStatus.youtubeVideoId}'
-                  : ExternalLinks.youtube;
+              final url = _liveStatus.shareUrl;
               ExternalLinkSheet.show(
                 context,
                 url: url,
                 destinationName: 'HOF YouTube Live Stream',
               );
             },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s8),
+        SizedBox(
+          width: double.infinity,
+          child: Builder(
+            builder: (btnCtx) => OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, AppSpacing.minTouchTarget),
+                side: BorderSide(color: colors.border),
+              ),
+              icon: Icon(LucideIcons.share2, size: 18, color: colors.brand),
+              label: Text(
+                'Share Stream Link',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelLarge(color: colors.brand),
+              ),
+              onPressed: () => AppShare.shareLiveStatus(btnCtx, _liveStatus),
+            ),
           ),
         ),
       ],
@@ -778,7 +803,25 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
           'The stream will open a few minutes before the service begins. Make sure your connection is ready.',
           style: AppTypography.bodyMedium(color: colors.textSecondary),
         ),
-        const SizedBox(height: AppSpacing.s20),
+        const SizedBox(height: AppSpacing.s16),
+        SizedBox(
+          width: double.infinity,
+          child: Builder(
+            builder: (btnCtx) => OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, AppSpacing.minTouchTarget),
+                side: BorderSide(color: colors.border),
+              ),
+              icon: Icon(LucideIcons.share2, size: 18, color: colors.brand),
+              label: Text(
+                'Share Broadcast Link',
+                style: AppTypography.labelLarge(color: colors.brand),
+              ),
+              onPressed: () => AppShare.shareLiveStatus(btnCtx, _liveStatus),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s16),
         _buildNotificationCard(context, colors),
       ],
     );

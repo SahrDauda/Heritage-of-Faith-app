@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/models/book.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -25,10 +25,8 @@ class BookDetailScreen extends StatelessWidget {
     );
   }
 
-  void _shareBook() {
-    Share.share(
-      'Discover "${book.title}" by ${book.author}:\n${book.storeUrl}',
-    );
+  void _shareBook(BuildContext context) {
+    AppShare.shareBook(context, book);
   }
 
   @override
@@ -46,10 +44,12 @@ class BookDetailScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          IconButton(
-            icon: Icon(LucideIcons.share2, color: colors.textPrimary),
-            tooltip: 'Share',
-            onPressed: _shareBook,
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: Icon(LucideIcons.share2, color: colors.textPrimary),
+              tooltip: 'Share',
+              onPressed: () => _shareBook(btnCtx),
+            ),
           ),
           IconButton(
             icon: Icon(LucideIcons.externalLink, color: colors.brand),

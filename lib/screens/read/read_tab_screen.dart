@@ -6,6 +6,7 @@ import '../../core/models/book.dart';
 import '../../core/models/post.dart';
 import '../../core/services/repositories/books_repository.dart';
 import '../../core/services/repositories/posts_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -544,6 +545,22 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            Builder(
+                              builder: (btnCtx) => IconButton(
+                                tooltip: 'Share article',
+                                constraints: const BoxConstraints(
+                                  minWidth: AppSpacing.minTouchTarget,
+                                  minHeight: AppSpacing.minTouchTarget,
+                                ),
+                                icon: Icon(
+                                  LucideIcons.share2,
+                                  size: 16,
+                                  color: colors.textSecondary,
+                                ),
+                                onPressed: () =>
+                                    AppShare.shareArticle(btnCtx, post),
+                              ),
+                            ),
                             Text(
                               'Read Article',
                               style: AppTypography.labelSmall(color: colors.brand, weight: FontWeight.w600),
@@ -631,7 +648,22 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
+                    Builder(
+                      builder: (btnCtx) => IconButton(
+                        tooltip: 'Share article',
+                        constraints: const BoxConstraints(
+                          minWidth: AppSpacing.minTouchTarget,
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        icon: Icon(
+                          LucideIcons.share2,
+                          size: 16,
+                          color: colors.textSecondary,
+                        ),
+                        onPressed: () => AppShare.shareArticle(btnCtx, post),
+                      ),
+                    ),
                     Icon(LucideIcons.chevronRight, size: 16, color: colors.textMuted),
                   ],
                 ),

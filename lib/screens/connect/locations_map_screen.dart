@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/models/centre.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -78,6 +79,16 @@ class _LocationsMapScreenState extends State<LocationsMapScreen> {
           'HOF Locations Map',
           style: AppTypography.titleMedium(color: colors.textPrimary),
         ),
+        actions: [
+          if (selected != null)
+            Builder(
+              builder: (btnCtx) => IconButton(
+                icon: const Icon(LucideIcons.share2),
+                tooltip: 'Share Location',
+                onPressed: () => AppShare.shareCentre(btnCtx, selected),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(

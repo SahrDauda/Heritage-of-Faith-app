@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/models/centre.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -36,22 +36,8 @@ class CentreDetailScreen extends StatelessWidget {
     }
   }
 
-  void _shareCentre() {
-    final scheduleSummary = centre.serviceSchedules
-        .map((s) => '• ${s.dayOfWeek} ${s.timeText}: ${s.title}')
-        .join('\n');
-    final phones = centre.allPhones.join(', ');
-    final text = '''
-${centre.name} (${centre.typeLabel})
-${centre.address}, ${centre.locationSubtitle}
-${centre.directionsNote.isNotEmpty ? '\nDirections: ${centre.directionsNote}' : ''}
-${centre.contactPerson.isNotEmpty ? 'Contact: ${centre.contactPerson}' : ''}
-${phones.isNotEmpty ? 'Phone: $phones' : ''}
-${centre.email.isNotEmpty ? 'Email: ${centre.email}' : ''}
-${scheduleSummary.isNotEmpty ? '\nService Times:\n$scheduleSummary' : ''}
-Heritage of Faith Church
-''';
-    Share.share(text.trim());
+  void _shareCentre(BuildContext context) {
+    AppShare.shareCentre(context, centre);
   }
 
   @override
@@ -66,10 +52,12 @@ Heritage of Faith Church
           style: AppTypography.titleMedium(color: colors.textPrimary),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(LucideIcons.share2),
-            tooltip: 'Share Centre',
-            onPressed: _shareCentre,
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: const Icon(LucideIcons.share2),
+              tooltip: 'Share Centre',
+              onPressed: () => _shareCentre(btnCtx),
+            ),
           ),
         ],
       ),

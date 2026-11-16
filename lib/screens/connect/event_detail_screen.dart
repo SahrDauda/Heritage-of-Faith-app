@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/models/event.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -23,20 +23,8 @@ class EventDetailScreen extends StatelessWidget {
     }
   }
 
-  void _shareEvent() {
-    final startStr = DateFormat('MMMM d, yyyy').format(event.startDate);
-    final endStr = DateFormat('MMMM d, yyyy').format(event.endDate);
-    final text = '''
-${event.title}
-${event.subtitle}
-
-Date: $startStr – $endStr
-Venue: ${event.venue}
-
-Register: ${event.registrationUrl}
-Heritage of Faith Church
-''';
-    Share.share(text);
+  void _shareEvent(BuildContext context) {
+    AppShare.shareEvent(context, event);
   }
 
   @override
@@ -54,10 +42,12 @@ Heritage of Faith Church
           style: AppTypography.titleMedium(color: colors.textPrimary),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(LucideIcons.share2),
-            tooltip: 'Share Event',
-            onPressed: _shareEvent,
+          Builder(
+            builder: (btnCtx) => IconButton(
+              icon: const Icon(LucideIcons.share2),
+              tooltip: 'Share Event',
+              onPressed: () => _shareEvent(btnCtx),
+            ),
           ),
         ],
       ),

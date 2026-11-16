@@ -1,3 +1,5 @@
+import '../constants/external_links.dart';
+
 class Message {
   final String id;
   final String title;
@@ -49,6 +51,34 @@ class Message {
   bool get hasDirectAudio => audioUrl.isNotEmpty || dataSaverAudioUrl.isNotEmpty;
   bool get hasAudio =>
       hasDirectAudio || youtubeVideoId.isNotEmpty;
+
+  /// True when [scriptureRef] holds an actual verse reference rather than a generic tag.
+  bool get hasDisplayableScripture {
+    final trimmed = scriptureRef.trim().toLowerCase();
+    return trimmed.isNotEmpty &&
+        !trimmed.contains('scripture focus') &&
+        !trimmed.contains('broadcast') &&
+        !trimmed.contains('audio message') &&
+        trimmed != 'scripture';
+  }
+
+  /// Canonical YouTube watch URL when this message has an associated video ID.
+  String get youtubeWatchUrl {
+    final vid = youtubeVideoId.trim();
+    if (vid.isEmpty) return '';
+    if (vid.startsWith('http://') || vid.startsWith('https://')) {
+      return vid;
+    }
+    return 'https://www.youtube.com/watch?v=$vid';
+  }
+
+  /// Best external link to share for this message (YouTube video first, then audio).
+  String get shareUrl {
+    if (youtubeWatchUrl.isNotEmpty) return youtubeWatchUrl;
+    if (audioUrl.trim().isNotEmpty) return audioUrl.trim();
+    if (dataSaverAudioUrl.trim().isNotEmpty) return dataSaverAudioUrl.trim();
+    return ExternalLinks.youtube;
+  }
 
   /// Selects the best direct audio URL given the listener's data/quality settings.
   String resolveAudioUrl({bool dataSaverEnabled = false, bool bestQuality = false}) {

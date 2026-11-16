@@ -22,6 +22,7 @@ import '../../core/services/repositories/posts_repository.dart';
 import '../../core/services/repositories/remote_announcements_repository.dart';
 import '../../core/services/repositories/testimony_repository.dart';
 import '../../core/services/repositories/youtube_messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -922,17 +923,36 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.s16),
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _liveStatus.streamTitle,
-                      style: AppTypography.titleMedium(color: colors.textPrimary),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _liveStatus.streamTitle,
+                            style: AppTypography.titleMedium(color: colors.textPrimary),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _liveStatus.streamDescription,
+                            style: AppTypography.caption(color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _liveStatus.streamDescription,
-                      style: AppTypography.caption(color: colors.textSecondary),
+                    const SizedBox(width: AppSpacing.s8),
+                    Builder(
+                      builder: (btnCtx) => IconButton(
+                        tooltip: 'Share Live Stream',
+                        constraints: const BoxConstraints(
+                          minWidth: AppSpacing.minTouchTarget,
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        icon: Icon(LucideIcons.share2, size: 20, color: colors.brand),
+                        onPressed: () => AppShare.shareLiveStatus(btnCtx, _liveStatus),
+                      ),
                     ),
                   ],
                 ),
@@ -1067,7 +1087,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (msg.scriptureRef.trim().isNotEmpty)
+                        if (msg.hasDisplayableScripture)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
@@ -1082,39 +1102,61 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(110, 38),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                          ),
-                          icon: Icon(
-                            _isHeroPlayerActive && _isInCardAudioMode && msg.hasVideo
-                                ? LucideIcons.video
-                                : (_isHeroPlayerActive && _isCardPlaying
-                                    ? LucideIcons.pause
-                                    : LucideIcons.headphones),
-                            size: 16,
-                            color: AppColors.white,
-                          ),
-                          label: Text(
-                            _isHeroPlayerActive && _isInCardAudioMode && msg.hasVideo
-                                ? 'Switch Video'
-                                : (_isHeroPlayerActive && _isCardPlaying
-                                    ? 'Pause Audio'
-                                    : 'Listen Audio'),
-                            style: AppTypography.labelSmall(color: AppColors.white),
-                          ),
-                          onPressed: () {
-                            if (_isHeroPlayerActive) {
-                              if (msg.hasVideo) {
-                                _toggleInCardAudioMode();
-                              } else {
-                                _toggleCardPlayPause();
-                              }
-                            } else {
-                              _startHeroPlaybackInCard(msg, audioMode: true);
-                            }
-                          },
+                        Wrap(
+                          spacing: AppSpacing.s8,
+                          runSpacing: AppSpacing.s8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(110, 38),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              icon: Icon(
+                                _isHeroPlayerActive && _isInCardAudioMode && msg.hasVideo
+                                    ? LucideIcons.video
+                                    : (_isHeroPlayerActive && _isCardPlaying
+                                        ? LucideIcons.pause
+                                        : LucideIcons.headphones),
+                                size: 16,
+                                color: AppColors.white,
+                              ),
+                              label: Text(
+                                _isHeroPlayerActive && _isInCardAudioMode && msg.hasVideo
+                                    ? 'Switch Video'
+                                    : (_isHeroPlayerActive && _isCardPlaying
+                                        ? 'Pause Audio'
+                                        : 'Listen Audio'),
+                                style: AppTypography.labelSmall(color: AppColors.white),
+                              ),
+                              onPressed: () {
+                                if (_isHeroPlayerActive) {
+                                  if (msg.hasVideo) {
+                                    _toggleInCardAudioMode();
+                                  } else {
+                                    _toggleCardPlayPause();
+                                  }
+                                } else {
+                                  _startHeroPlaybackInCard(msg, audioMode: true);
+                                }
+                              },
+                            ),
+                            Builder(
+                              builder: (btnCtx) => OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(48, 38),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  side: BorderSide(color: colors.border),
+                                ),
+                                icon: Icon(LucideIcons.share2, size: 15, color: colors.brand),
+                                label: Text(
+                                  'Share',
+                                  style: AppTypography.labelSmall(color: colors.brand),
+                                ),
+                                onPressed: () => AppShare.shareMessage(btnCtx, msg),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1182,6 +1224,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: AppTypography.caption(color: colors.textSecondary),
                     ),
                   ],
+                ),
+              ),
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  iconSize: 20,
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: Icon(LucideIcons.share2, color: colors.textSecondary),
+                  tooltip: msg.hasVideo ? 'Share video link' : 'Share message',
+                  onPressed: () => AppShare.shareMessage(btnCtx, msg),
                 ),
               ),
               IconButton(
@@ -1504,10 +1558,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     )
                   else
                     const SizedBox.shrink(),
-                  if (hasMultiple)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Builder(
+                        builder: (btnCtx) => IconButton(
+                          tooltip: 'Share notice',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          icon: Icon(
+                            LucideIcons.share2,
+                            size: 18,
+                            color: colors.textSecondary,
+                          ),
+                          onPressed: () =>
+                              AppShare.shareAnnouncement(btnCtx, ann),
+                        ),
+                      ),
+                      if (hasMultiple) ...[
                         IconButton(
                           tooltip: 'Previous notice',
                           constraints: const BoxConstraints(
@@ -1551,7 +1621,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         ),
                       ],
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1650,6 +1721,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 4),
                     Icon(LucideIcons.chevronRight, size: 14, color: colors.brand),
                   ],
+                ),
+              ),
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  tooltip: 'Share article',
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: Icon(
+                    LucideIcons.share2,
+                    size: 18,
+                    color: colors.textSecondary,
+                  ),
+                  onPressed: () => AppShare.shareArticle(btnCtx, post),
                 ),
               ),
             ],

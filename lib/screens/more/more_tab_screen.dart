@@ -5,6 +5,7 @@ import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/messages_repository.dart';
 import '../../core/services/repositories/mock/mock_repositories.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -240,6 +241,17 @@ class _MoreTabScreenState extends State<MoreTabScreen> {
             onTap: () {
               HelpLinesSheet.show(context);
             },
+          ),
+          Builder(
+            builder: (btnCtx) => _buildActionCard(
+              context,
+              colors,
+              icon: LucideIcons.share2,
+              iconColor: colors.brand,
+              title: 'Share HOF Church & YouTube',
+              subtitle: 'Share official YouTube channel and ministry website',
+              onTap: () => AppShare.shareChurch(btnCtx),
+            ),
           ),
           const SizedBox(height: AppSpacing.s20),
 

@@ -7,6 +7,7 @@ import '../../core/services/repositories/centres_repository.dart';
 import '../../core/services/repositories/events_repository.dart';
 import '../../core/services/repositories/mock/mock_repositories.dart';
 import '../../core/services/repositories/testimony_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -744,6 +745,29 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
                               }
                             },
                           ),
+                        Builder(
+                          builder: (btnCtx) => OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: colors.border),
+                              minimumSize: const Size(
+                                80,
+                                AppSpacing.minTouchTarget,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            icon: const Icon(LucideIcons.share2, size: 14),
+                            label: Text(
+                              'Share',
+                              style: AppTypography.labelSmall(
+                                color: colors.brand,
+                              ),
+                            ),
+                            onPressed: () =>
+                                AppShare.shareCentre(btnCtx, centre),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -827,16 +851,32 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: colors.brandTint,
-              borderRadius: AppRadii.borderSm,
-            ),
-            child: Text(
-              'ANNUAL CONVOCATION',
-              style: AppTypography.labelSmall(color: colors.brand, weight: FontWeight.w700),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colors.brandTint,
+                  borderRadius: AppRadii.borderSm,
+                ),
+                child: Text(
+                  'ANNUAL CONVOCATION',
+                  style: AppTypography.labelSmall(color: colors.brand, weight: FontWeight.w700),
+                ),
+              ),
+              Builder(
+                builder: (btnCtx) => IconButton(
+                  tooltip: 'Share Event',
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
+                  icon: Icon(LucideIcons.share2, size: 18, color: colors.brand),
+                  onPressed: () => AppShare.shareEvent(btnCtx, event),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.s12),
           Text(

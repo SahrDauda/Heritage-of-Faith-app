@@ -5,6 +5,7 @@ import '../../core/models/message.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -82,98 +83,100 @@ class MessageCard extends StatelessWidget {
               },
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.s12),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Play trigger button (40x40 circle)
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: isCurrent ? AppColors.lightBrand : colors.surfaceAlt,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isPlaying ? LucideIcons.pause : LucideIcons.play,
-                    size: 18,
-                    color: isCurrent ? AppColors.white : colors.brand,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.s12),
-                // Title, speaker, date, scripture
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        message.title,
-                        style: AppTypography.titleSmall(color: colors.textPrimary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    // Play trigger button (40x40 circle)
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: isCurrent ? AppColors.lightBrand : colors.surfaceAlt,
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${message.speaker} • $dateFormatted',
-                              style: AppTypography.caption(color: colors.textSecondary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                      child: Icon(
+                        isPlaying ? LucideIcons.pause : LucideIcons.play,
+                        size: 18,
+                        color: isCurrent ? AppColors.white : colors.brand,
                       ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
+                    ),
+                    const SizedBox(width: AppSpacing.s12),
+                    // Title and speaker
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: colors.surfaceAlt,
-                              borderRadius: AppRadii.borderSm,
-                            ),
-                            child: Text(
-                              '${message.scriptureRef} ${message.scriptureTranslation}',
-                              style: AppTypography.caption(
-                                color: colors.textSecondary,
-                                weight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
                           Text(
-                            message.durationFormatted,
-                            style: AppTypography.caption(color: colors.textMuted),
+                            message.title,
+                            style: AppTypography.titleSmall(color: colors.textPrimary),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${message.speaker} • $dateFormatted',
+                            style: AppTypography.caption(color: colors.textSecondary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    // Download action button
+                    DownloadButton(
+                      message: message,
+                      downloadManager: downloadManager,
+                    ),
+                  ],
                 ),
-                if (message.hasVideo) ...[
-                  IconButton(
-                    icon: Icon(LucideIcons.playSquare, size: 20, color: colors.brand),
-                    tooltip: 'Watch Video',
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VideoPlayerScreen(
-                            message: message,
-                            playerController: playerController,
-                            downloadManager: downloadManager,
-                            messagesRepository: messagesRepository,
+                const SizedBox(height: AppSpacing.s8),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (message.hasDisplayableScripture)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceAlt,
+                          borderRadius: AppRadii.borderSm,
+                        ),
+                        child: Text(
+                          '${message.scriptureRef} ${message.scriptureTranslation}',
+                          style: AppTypography.caption(
+                            color: colors.textSecondary,
+                            weight: FontWeight.w500,
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ],
-                // Download action button
-                DownloadButton(
-                  message: message,
-                  downloadManager: downloadManager,
+                      ),
+                    Text(
+                      message.durationFormatted,
+                      style: AppTypography.caption(color: colors.textMuted),
+                    ),
+                    if (message.hasVideo)
+                      _buildActionPill(
+                        colors: colors,
+                        icon: LucideIcons.playSquare,
+                        label: 'Watch Video',
+                        tooltip: 'Watch Video',
+                        backgroundColor: colors.brandTint,
+                        onTap: () => _openVideoPlayer(context),
+                      ),
+                    Builder(
+                      builder: (btnCtx) => _buildActionPill(
+                        colors: colors,
+                        icon: LucideIcons.share2,
+                        label: 'Share',
+                        tooltip: message.hasVideo ? 'Share video link' : 'Share message',
+                        backgroundColor: colors.surfaceAlt,
+                        borderColor: colors.border,
+                        onTap: () => AppShare.shareMessage(btnCtx, message),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -183,15 +186,65 @@ class MessageCard extends StatelessWidget {
     );
   }
 
+  void _openVideoPlayer(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerScreen(
+          message: message,
+          playerController: playerController,
+          downloadManager: downloadManager,
+          messagesRepository: messagesRepository,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionPill({
+    required HOFColors colors,
+    required IconData icon,
+    required String label,
+    required Color backgroundColor,
+    required VoidCallback onTap,
+    Color? borderColor,
+    String? tooltip,
+  }) {
+    final pill = Material(
+      color: backgroundColor,
+      borderRadius: AppRadii.borderSm,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.borderSm,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: AppRadii.borderSm,
+            border: borderColor != null ? Border.all(color: borderColor) : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: colors.brand),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelSmall(color: colors.brand),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (tooltip == null) return pill;
+    return Tooltip(message: tooltip, child: pill);
+  }
+
   Widget _buildVideoCard(BuildContext context) {
     final colors = context.hofColors;
     final dateFormatted = DateFormat('MMM d, yyyy').format(message.date);
-
-    final bool hasValidScripture = message.scriptureRef.isNotEmpty &&
-        !message.scriptureRef.toLowerCase().contains('scripture focus') &&
-        !message.scriptureRef.toLowerCase().contains('broadcast') &&
-        !message.scriptureRef.toLowerCase().contains('audio message') &&
-        message.scriptureRef.toLowerCase() != 'scripture';
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.s16),
@@ -295,7 +348,7 @@ class MessageCard extends StatelessWidget {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (hasValidScripture)
+                        if (message.hasDisplayableScripture)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
@@ -309,7 +362,12 @@ class MessageCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        InkWell(
+                        _buildActionPill(
+                          colors: colors,
+                          icon: LucideIcons.headphones,
+                          label: 'Listen',
+                          backgroundColor: colors.surfaceAlt,
+                          borderColor: colors.border,
                           onTap: () {
                             playerController.playMessage(message);
                             FullAudioPlayerSheet.show(
@@ -319,52 +377,23 @@ class MessageCard extends StatelessWidget {
                               messagesRepository: messagesRepository,
                             );
                           },
-                          borderRadius: AppRadii.borderSm,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: colors.surfaceAlt,
-                              borderRadius: AppRadii.borderSm,
-                              border: Border.all(color: colors.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(LucideIcons.headphones, size: 13, color: colors.brand),
-                                const SizedBox(width: 4),
-                                Text('Listen', style: AppTypography.labelSmall(color: colors.brand)),
-                              ],
-                            ),
-                          ),
                         ),
-                        InkWell(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => VideoPlayerScreen(
-                                  message: message,
-                                  playerController: playerController,
-                                  downloadManager: downloadManager,
-                                  messagesRepository: messagesRepository,
-                                ),
-                              ),
-                            );
-                          },
-                          borderRadius: AppRadii.borderSm,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: colors.brandTint,
-                              borderRadius: AppRadii.borderSm,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(LucideIcons.playSquare, size: 13, color: colors.brand),
-                                const SizedBox(width: 4),
-                                Text('Watch Video', style: AppTypography.labelSmall(color: colors.brand)),
-                              ],
-                            ),
+                        _buildActionPill(
+                          colors: colors,
+                          icon: LucideIcons.playSquare,
+                          label: 'Watch Video',
+                          backgroundColor: colors.brandTint,
+                          onTap: () => _openVideoPlayer(context),
+                        ),
+                        Builder(
+                          builder: (btnCtx) => _buildActionPill(
+                            colors: colors,
+                            icon: LucideIcons.share2,
+                            label: 'Share',
+                            tooltip: message.hasVideo ? 'Share video link' : 'Share message',
+                            backgroundColor: colors.surfaceAlt,
+                            borderColor: colors.border,
+                            onTap: () => AppShare.shareMessage(btnCtx, message),
                           ),
                         ),
                       ],

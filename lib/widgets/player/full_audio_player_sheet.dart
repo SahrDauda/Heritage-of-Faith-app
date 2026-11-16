@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/models/playback_state.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/messages_repository.dart';
+import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -143,14 +143,12 @@ class FullAudioPlayerSheet extends StatelessWidget {
                         );
                       },
                     ),
-                  IconButton(
-                    icon: Icon(LucideIcons.share2, color: colors.textSecondary, size: 20),
-                    tooltip: 'Share message',
-                    onPressed: () {
-                      Share.share(
-                        'Listening to "${message.title}" by ${message.speaker} on the Heritage of Faith app.\n${message.scriptureRef} ${message.scriptureTranslation}',
-                      );
-                    },
+                  Builder(
+                    builder: (btnCtx) => IconButton(
+                      icon: Icon(LucideIcons.share2, color: colors.textSecondary, size: 20),
+                      tooltip: 'Share message',
+                      onPressed: () => AppShare.shareMessage(btnCtx, message),
+                    ),
                   ),
                 ],
               ),
