@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#fff8f4;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-secondary-fixed": "#2c1600", "error-container": "#ffdad6", "primary-fixed": "#d8e2ff", "on-secondary-container": "#6c3e00", "secondary-fixed": "#ffdcbd", "surface-bright": "#fff8f4", "surface-container-highest": "#eae1da", "background": "#fff8f4", "on-tertiary-fixed": "#311300", "error": "#ba1a1a", "surface-container-high": "#f0e6e0", "surface-container-low": "#fcf2eb", "inverse-on-surface": "#f9efe8", "secondary-fixed-dim": "#ffb86d", "inverse-primary": "#aec6ff", "surface-tint": "#315cab", "secondary-container": "#ffa538", "on-tertiary-container": "#ffb382", "on-secondary": "#ffffff", "on-tertiary": "#ffffff", "outline": "#737782", "tertiary-container": "#833d00", "on-primary-fixed": "#001a43", "on-primary-container": "#aac3ff", "surface-variant": "#eae1da", "surface": "#fff8f4", "primary": "#00377d", "on-surface": "#1f1b17", "outline-variant": "#c3c6d3", "primary-container": "#1f4e9c", "tertiary-fixed-dim": "#ffb689", "primary-fixed-dim": "#aec6ff", "on-background": "#1f1b17", "surface-container-lowest": "#ffffff", "on-surface-variant": "#434751", "on-primary-fixed-variant": "#0e4491", "secondary": "#8a5100", "on-primary": "#ffffff", "surface-dim": "#e1d8d2", "on-tertiary-fixed-variant": "#743500", "surface-container": "#f6ece5", "on-secondary-fixed-variant": "#683c00", "tertiary-fixed": "#ffdbc8", "tertiary": "#602b00", "inverse-surface": "#34302b", "on-error": "#ffffff", "on-error-container": "#93000a" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-lg": "1.5rem", "margin-tablet": "2rem", "space-sm": "0.5rem", "gutter-tablet": "1.5rem", "margin": "1rem", "space-xl": "2.5rem", "space-xs": "0.25rem", "gutter": "1rem", "space-md": "1rem" }, "fontFamily": { "body-md": ["\"Source Sans 3\""], "headline-md": ["\"Source Sans 3\""], "label-sm": ["\"Source Sans 3\""], "label-md": ["\"Source Sans 3\""], "headline-lg": ["\"Source Sans 3\""], "body-lg": ["\"Source Sans 3\""], "scripture-quote": ["Newsreader"], "scripture-quote-mobile": ["Newsreader"], "editorial-body": ["Newsreader"], "body-sm": ["\"Source Sans 3\""], "headline-sm": ["\"Source Sans 3\""], "display-script": ["Kaushan Script"] }, "fontSize": { "body-md": ["15px", { "lineHeight": "22px", "fontWeight": "400" }], "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }], "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-md": ["15px", { "lineHeight": "20px", "letterSpacing": "0.02em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "fontWeight": "700" }], "body-lg": ["17px", { "lineHeight": "26px", "fontWeight": "400" }], "scripture-quote": ["20px", { "lineHeight": "32px", "letterSpacing": "0.01em", "fontWeight": "400" }], "scripture-quote-mobile": ["18px", { "lineHeight": "28px", "letterSpacing": "0.01em", "fontWeight": "400" }], "editorial-body": ["17px", { "lineHeight": "28px", "fontWeight": "400" }], "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "display-script": ["30px", { "lineHeight": "38px", "fontWeight": "400" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-14 px-margin flex items-center justify-between"><div class="flex items-center gap-space-xs"><button aria-label="Go back" class="w-11 h-11 -ml-2 flex items-center justify-center text-on-surface hover:text-primary-container active:scale-95 transition-all" onclick="history.back()"><span class="material-symbols-outlined text-[24px]">arrow_back</span></button><h1 class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Audio Player</h1></div><div class="flex items-center"><button aria-label="Share or Options" class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[22px]">more_vert</span></button></div></div></header><main class="flex-1 flex flex-col relative w-full pt-14 pb-safe bg-surface"><div class="flex flex-col w-full pb-8 select-none">
+<!-- Top Bar Modal Navigation -->
+<div class="flex items-center justify-between px-margin py-space-sm">
+<button aria-label="Dismiss player modal" class="w-12 h-12 flex items-center justify-center rounded-full bg-surface-container active:bg-surface-container-high transition-colors" onclick="window.history.back()" type="button">
+<span class="material-symbols-outlined text-[26px] text-on-surface">keyboard_arrow_down</span>
+</button>
+<div class="flex flex-col items-center justify-center text-center">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">Sermon Audio</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Now Playing</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button aria-label="Cast to AirPlay or speaker" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant active:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[22px]">cast</span>
+</button>
+<button aria-label="Share sermon" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant active:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[22px]">share</span>
+</button>
+</div>
+</div>
+<!-- Main Player Content Container -->
+<div class="flex flex-col items-center px-margin mt-space-sm space-y-space-md">
+<!-- Album Artwork Card (240x240, 12px radius, rich navy/warm parchment) -->
+<div class="relative w-[240px] h-[240px] rounded-[12px] overflow-hidden shadow-md bg-gradient-to-br from-[#0e2752] via-primary to-[#061834] flex flex-col justify-between p-5 text-on-primary">
+<div class="flex items-center justify-between">
+<!-- HOF Ring Mark Symbol -->
+<div class="flex items-center gap-1.5 bg-surface-container-lowest/15 backdrop-blur-md px-2.5 py-1 rounded-full">
+<svg class="w-4 h-4 text-secondary-fixed-dim" fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="9"></circle>
+<circle cx="12" cy="12" r="4" stroke-dasharray="2 2"></circle>
+</svg>
+<span class="font-label-sm text-[10px] tracking-widest uppercase font-semibold text-secondary-fixed">HOF Church</span>
+</div>
+<span class="font-label-sm text-[10px] uppercase tracking-wider text-on-primary/70">Series IV</span>
+</div>
+<div class="my-auto py-2 flex flex-col items-center text-center">
+<span class="font-display-script text-display-script text-secondary-container leading-none opacity-90 mb-1">Grace &amp; Life</span>
+<h2 class="font-headline-md text-headline-md font-bold text-on-primary tracking-tight">Spirit of Sonship</h2>
+<span class="font-label-sm text-label-sm text-primary-fixed uppercase tracking-wider mt-0.5">Part 4</span>
+</div>
+<div class="flex items-end justify-between border-t-0 pt-2 bg-gradient-to-t from-black/40 to-transparent -mx-5 -mb-5 px-5 pb-4">
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-primary">Pastor Wale</p>
+<p class="font-label-sm text-label-sm text-on-primary/75">Sunday Celebration</p>
+</div>
+<span class="font-label-sm text-label-sm text-secondary-fixed font-bold">HOF</span>
+</div>
+</div>
+<!-- Title and Metadata Marquee -->
+<div class="w-full flex flex-col items-center text-center px-2">
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface tracking-tight">Spirit of Sonship, Part 4</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">Pastor Wale • Sunday Celebration • May 2025</p>
+<!-- Interactive Scripture Chip -->
+<button class="mt-space-sm h-9 min-h-[48px] px-4 py-2 inline-flex items-center gap-2 rounded-full bg-surface-container active:bg-surface-container-high transition-all" id="scriptureChipBtn" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary-container" style="font-variation-settings: 'FILL' 1;">auto_stories</span>
+<span class="font-label-md text-label-md font-semibold text-primary">Romans 8:14–17 NKJV</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">open_in_new</span>
+</button>
+</div>
+<!-- Playback Scrubber & Time -->
+<div class="w-full max-w-sm px-1 flex flex-col">
+<div class="relative w-full py-3 flex items-center cursor-pointer group" id="scrubberContainer">
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest relative overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 bg-primary-container rounded-full" id="scrubberFill" style="width: 41.8%;"></div>
+</div>
+<!-- Scrubber Thumb -->
+<div class="absolute w-4 h-4 bg-primary-container rounded-full shadow-sm -ml-2 pointer-events-none transition-transform" id="scrubberThumb" style="left: 41.8%;"></div>
+</div>
+<div class="flex items-center justify-between px-0.5 -mt-1 font-label-sm text-label-sm text-on-surface-variant">
+<span id="currentTimeDisplay">24:18</span>
+<span id="remainingTimeDisplay">-33:42</span>
+</div>
+</div>
+<!-- Data-Saver Pill Indicator -->
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">eco</span>
+<span class="font-label-sm text-label-sm font-semibold tracking-wide">64 kbps AAC • Data-Saver Active</span>
+</div>
+<!-- Commute-Optimized Player Controls -->
+<div class="w-full max-w-xs flex items-center justify-around py-space-xs">
+<!-- Skip 15s Backward (Sweep with 15) -->
+<button aria-label="Skip backward 15 seconds" class="w-14 h-14 min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-on-surface active:scale-95 active:bg-surface-container transition-all" id="skipBackBtn" type="button">
+<svg class="w-9 h-9" fill="none" viewbox="0 0 48 48">
+<path d="M 24 10 A 14 14 0 1 0 38 24" stroke="currentColor" stroke-linecap="round" stroke-width="2.8"></path>
+<polyline points="20,6 24,10 20,14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"></polyline>
+<text fill="currentColor" font-family="'Source Sans 3', sans-serif" font-size="12" font-weight="700" text-anchor="middle" x="24" y="29">15</text>
+</svg>
+</button>
+<!-- 64dp Circular Play/Pause in Brand Blue #1F4E9C -->
+<button aria-label="Play or pause" class="w-16 h-16 min-w-[64px] min-h-[64px] flex items-center justify-center rounded-full bg-primary-container text-on-primary shadow-md active:bg-primary active:scale-95 transition-all" id="playPauseBtn" type="button">
+<span class="material-symbols-outlined text-[36px]" id="playPauseIcon" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<!-- Skip 15s Forward (Sweep with 15) -->
+<button aria-label="Skip forward 15 seconds" class="w-14 h-14 min-w-[48px] min-h-[48px] flex items-center justify-center rounded-full text-on-surface active:scale-95 active:bg-surface-container transition-all" id="skipFwdBtn" type="button">
+<svg class="w-9 h-9" fill="none" viewbox="0 0 48 48">
+<path d="M 24 10 A 14 14 0 1 1 10 24" stroke="currentColor" stroke-linecap="round" stroke-width="2.8"></path>
+<polyline points="28,6 24,10 28,14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"></polyline>
+<text fill="currentColor" font-family="'Source Sans 3', sans-serif" font-size="12" font-weight="700" text-anchor="middle" x="24" y="29">15</text>
+</svg>
+</button>
+</div>
+<!-- Utility Controls Row (Tactile cards with 8dp radius) -->
+<div class="grid grid-cols-3 gap-2.5 w-full">
+<!-- Speed Toggle -->
+<button class="min-h-[48px] flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-surface-container active:bg-surface-container-high transition-colors" id="speedToggleBtn" type="button">
+<span class="font-label-sm text-[11px] text-on-surface-variant uppercase tracking-wider">Speed</span>
+<span class="font-label-md text-label-md font-bold text-primary-container" id="speedValue">1.25x</span>
+</button>
+<!-- Sleep Timer -->
+<button class="min-h-[48px] flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-surface-container active:bg-surface-container-high transition-colors" id="timerToggleBtn" type="button">
+<span class="font-label-sm text-[11px] text-on-surface-variant uppercase tracking-wider">Timer</span>
+<span class="font-label-md text-label-md font-bold text-on-surface" id="timerValue">Off</span>
+</button>
+<!-- Audio Quality -->
+<button class="min-h-[48px] flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-surface-container active:bg-surface-container-high transition-colors" id="qualityToggleBtn" type="button">
+<span class="font-label-sm text-[11px] text-on-surface-variant uppercase tracking-wider">Audio Quality</span>
+<span class="font-label-md text-[13px] font-bold text-on-surface truncate max-w-full px-1" id="qualityValue">Standard (24 MB)</span>
+</button>
+</div>
+<!-- Downloaded Offline Status Card -->
+<div class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-surface-container-lowest shadow-sm">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-[#15803d]/15 flex items-center justify-center text-[#15803d]">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Downloaded</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">24 MB available offline</span>
+</div>
+</div>
+<button aria-label="Manage download storage" class="min-w-[48px] min-h-[48px] flex items-center justify-center text-on-surface-variant active:text-primary" type="button">
+<span class="material-symbols-outlined text-[22px]">offline_pin</span>
+</button>
+</div>
+<!-- Collapsible 'Scripture in Focus' Card (10dp radius, #F3EEE6 surface-alt) -->
+<div class="w-full rounded-[10px] bg-surface-container overflow-hidden transition-all">
+<button aria-expanded="true" class="w-full min-h-[48px] flex items-center justify-between px-4 py-3 text-left" id="scriptureAccordionBtn" type="button">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary" style="font-variation-settings: 'FILL' 1;">bookmark</span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Scripture in Focus</span>
+</div>
+<span class="material-symbols-outlined text-[22px] text-on-surface-variant transition-transform rotate-180" id="accordionChevron">expand_more</span>
+</button>
+<div class="px-4 pb-4 pt-1 flex flex-col" id="scriptureAccordionBody">
+<!-- Newsreader italic 16sp with subtle left accent line -->
+<blockquote class="font-editorial-body text-[16px] leading-[1.6] italic text-on-surface pl-3 border-l-0 relative">
+<div class="absolute left-0 top-0 bottom-0 w-[3px] bg-primary-container rounded-full"></div>
+<div class="pl-2">
+            “For as many as are led by the Spirit of God, these are sons of God. For you did not receive the spirit of bondage again to fear, but you received the Spirit of adoption by whom we cry out, ‘Abba, Father.’”
+          </div>
+</blockquote>
+<div class="mt-2.5 flex items-center justify-between pl-3 text-on-surface-variant">
+<span class="font-label-sm text-label-sm font-semibold text-secondary">— Romans 8:14–15 NKJV</span>
+<button class="min-h-[48px] px-2 flex items-center gap-1 text-primary-container font-label-sm text-label-sm font-semibold active:opacity-75" type="button">
+<span class="material-symbols-outlined text-[16px]">menu_book</span> Read full passage
+          </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Scripture Sheet Modal (Overlaid bottom sheet) -->
+<div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex flex-col justify-end hidden transition-opacity" id="scriptureModalOverlay">
+<div class="w-full bg-surface rounded-t-2xl p-5 shadow-xl flex flex-col max-h-[751px] overflow-y-auto">
+<div class="w-12 h-1.5 bg-surface-variant rounded-full mx-auto mb-4"></div>
+<div class="flex items-center justify-between mb-3">
+<h3 class="font-headline-md text-headline-md font-bold text-on-surface">Romans 8:14–17 NKJV</h3>
+<button aria-label="Close passage modal" class="w-11 h-11 flex items-center justify-center rounded-full bg-surface-container text-on-surface" id="closeScriptureModal" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="font-editorial-body text-editorial-body text-on-surface space-y-3">
+<p><sup class="font-sans text-[12px] text-secondary font-bold mr-1">14</sup>For as many as are led by the Spirit of God, these are sons of God.</p>
+<p><sup class="font-sans text-[12px] text-secondary font-bold mr-1">15</sup>For you did not receive the spirit of bondage again to fear, but you received the Spirit of adoption by whom we cry out, “Abba, Father.”</p>
+<p><sup class="font-sans text-[12px] text-secondary font-bold mr-1">16</sup>The Spirit Himself bears witness with our spirit that we are children of God,</p>
+<p><sup class="font-sans text-[12px] text-secondary font-bold mr-1">17</sup>and if children, then heirs—heirs of God and joint heirs with Christ, if indeed we suffer with Him, that we may also be glorified together.</p>
+</div>
+<div class="mt-6 flex justify-end">
+<button class="min-h-[48px] px-6 py-2 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md font-semibold" id="closeScriptureModalBtn" type="button">Done Reading</button>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function () {
+    // Play / Pause Micro-interaction
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playPauseIcon = document.getElementById('playPauseIcon');
+    let isPlaying = true;
+
+    playPauseBtn.addEventListener('click', function () {
+      isPlaying = !isPlaying;
+      playPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+    });
+
+    // Skip Back / Skip Forward micro-taps
+    const skipBackBtn = document.getElementById('skipBackBtn');
+    const skipFwdBtn = document.getElementById('skipFwdBtn');
+    const scrubberFill = document.getElementById('scrubberFill');
+    const scrubberThumb = document.getElementById('scrubberThumb');
+
+    let currentSeconds = 24 * 60 + 18; // 24:18
+    const totalSeconds = 58 * 60; // 58:00 total
+
+    function updateTimerDisplay() {
+      const remainingSeconds = totalSeconds - currentSeconds;
+      const curMin = Math.floor(currentSeconds / 60);
+      const curSec = (currentSeconds % 60).toString().padStart(2, '0');
+      const remMin = Math.floor(remainingSeconds / 60);
+      const remSec = (remainingSeconds % 60).toString().padStart(2, '0');
+
+      document.getElementById('currentTimeDisplay').textContent = curMin + ':' + curSec;
+      document.getElementById('remainingTimeDisplay').textContent = '-' + remMin + ':' + remSec;
+
+      const pct = (currentSeconds / totalSeconds) * 100;
+      scrubberFill.style.width = pct + '%';
+      scrubberThumb.style.left = pct + '%';
+    }
+
+    skipBackBtn.addEventListener('click', function () {
+      currentSeconds = Math.max(0, currentSeconds - 15);
+      updateTimerDisplay();
+    });
+
+    skipFwdBtn.addEventListener('click', function () {
+      currentSeconds = Math.min(totalSeconds, currentSeconds + 15);
+      updateTimerDisplay();
+    });
+
+    // Speed Cycle (0.75x, 1.0x, 1.25x, 1.5x, 2.0x)
+    const speeds = ['0.75x', '1.0x', '1.25x', '1.5x', '2.0x'];
+    let speedIdx = 2; // default 1.25x
+    const speedToggleBtn = document.getElementById('speedToggleBtn');
+    const speedValue = document.getElementById('speedValue');
+
+    speedToggleBtn.addEventListener('click', function () {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      speedValue.textContent = speeds[speedIdx];
+    });
+
+    // Timer Cycle (Off, 15m, 30m, 45m, End of sermon)
+    const timers = ['Off', '15m', '30m', '45m', 'End of sermon'];
+    let timerIdx = 0;
+    const timerToggleBtn = document.getElementById('timerToggleBtn');
+    const timerValue = document.getElementById('timerValue');
+
+    timerToggleBtn.addEventListener('click', function () {
+      timerIdx = (timerIdx + 1) % timers.length;
+      timerValue.textContent = timers[timerIdx];
+    });
+
+    // Audio Quality Toggle
+    const qualities = ['Standard (24 MB)', 'High (58 MB)'];
+    let qualityIdx = 0;
+    const qualityToggleBtn = document.getElementById('qualityToggleBtn');
+    const qualityValue = document.getElementById('qualityValue');
+
+    qualityToggleBtn.addEventListener('click', function () {
+      qualityIdx = (qualityIdx + 1) % qualities.length;
+      qualityValue.textContent = qualities[qualityIdx];
+    });
+
+    // Scripture in Focus Accordion
+    const scriptureAccordionBtn = document.getElementById('scriptureAccordionBtn');
+    const scriptureAccordionBody = document.getElementById('scriptureAccordionBody');
+    const accordionChevron = document.getElementById('accordionChevron');
+    let accordionOpen = true;
+
+    scriptureAccordionBtn.addEventListener('click', function () {
+      accordionOpen = !accordionOpen;
+      scriptureAccordionBody.classList.toggle('hidden', !accordionOpen);
+      accordionChevron.classList.toggle('rotate-180', accordionOpen);
+      scriptureAccordionBtn.setAttribute('aria-expanded', accordionOpen);
+    });
+
+    // Scripture Sheet Modal Controls
+    const scriptureChipBtn = document.getElementById('scriptureChipBtn');
+    const scriptureModalOverlay = document.getElementById('scriptureModalOverlay');
+    const closeScriptureModal = document.getElementById('closeScriptureModal');
+    const closeScriptureModalBtn = document.getElementById('closeScriptureModalBtn');
+
+    function openModal() {
+      scriptureModalOverlay.classList.remove('hidden');
+    }
+    function closeModal() {
+      scriptureModalOverlay.classList.add('hidden');
+    }
+
+    scriptureChipBtn.addEventListener('click', openModal);
+    closeScriptureModal.addEventListener('click', closeModal);
+    closeScriptureModalBtn.addEventListener('click', closeModal);
+    scriptureModalOverlay.addEventListener('click', function (e) {
+      if (e.target === scriptureModalOverlay) closeModal();
+    });
+  })();
+</script></main></body></html>

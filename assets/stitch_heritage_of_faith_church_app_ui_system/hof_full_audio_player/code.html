@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@100..900&display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}.material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "surface-subtle": "#F1F3F5", "secondary-container": "#fe932c", "border-subtle": "#E2E5E9", "surface": "#f6f9ff", "on-tertiary": "#ffffff", "primary": "#00377d", "tertiary": "#602b00", "on-secondary-fixed-variant": "#6e3900", "secondary-fixed": "#ffdcc3", "inverse-on-surface": "#eaf1fb", "on-surface": "#151c23", "primary-fixed-dim": "#aec6ff", "surface-container-high": "#e1e9f2", "background": "#f6f9ff", "primary-fixed": "#d8e2ff", "inverse-primary": "#aec6ff", "brand-tint": "#EEF3FA", "tertiary-container": "#833d00", "inverse-surface": "#293138", "surface-container-low": "#edf4fe", "text-primary": "#1A1D20", "semantic-warning": "#CA8A04", "surface-container": "#e7eff8", "on-secondary-container": "#663500", "surface-variant": "#dbe3ed", "on-tertiary-fixed": "#311300", "on-error-container": "#93000a", "surface-container-highest": "#dbe3ed", "primary-dark": "#173C7A", "on-tertiary-container": "#ffb382", "on-error": "#ffffff", "tertiary-fixed": "#ffdbc8", "text-tertiary": "#8A929A", "semantic-success": "#16A34A", "secondary-fixed-dim": "#ffb77d", "primary-container": "#1f4e9c", "on-secondary": "#ffffff", "on-surface-variant": "#434751", "on-primary-fixed": "#001a43", "surface-tint": "#315cab", "on-primary-container": "#aac3ff", "outline": "#737782", "outline-variant": "#c3c6d3", "warm-tint": "#FEF3C7", "on-tertiary-fixed-variant": "#743500", "semantic-error": "#DC2626", "secondary": "#904d00", "surface-container-lowest": "#ffffff", "tertiary-fixed-dim": "#ffb689", "surface-dim": "#d3dbe4", "on-primary": "#ffffff", "surface-bright": "#f6f9ff", "error": "#ba1a1a", "on-background": "#151c23", "on-secondary-fixed": "#2f1500", "error-container": "#ffdad6", "on-primary-fixed-variant": "#0e4491" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "margin": "1rem", "gutter": "1rem", "space-xl": "2rem", "space-md": "1rem", "space-lg": "1.5rem", "space-sm": "0.5rem", "space-xs": "0.25rem" }, fontFamily: { "body-md": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "scripture-quote": ["Newsreader"], "headline-sm": ["Plus Jakarta Sans"], "headline-lg": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "label-lg": ["Plus Jakarta Sans"], "label-sm": ["Plus Jakarta Sans"], "scripture-body": ["Newsreader"], "display": ["Plus Jakarta Sans"] }, fontSize: { "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "scripture-quote": ["20px", { "lineHeight": "30px", "fontWeight": "500" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "700" }], "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "600" }], "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }], "scripture-body": ["17px", { "lineHeight": "28px", "fontWeight": "400" }], "display": ["30px", { "lineHeight": "38px", "fontWeight": "700" }] } } } }</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-14 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><button aria-label="Go back" class="min-w-[44px] min-h-[44px] -ml-space-xs flex items-center justify-center text-on-surface hover:text-primary-container transition-colors rounded-full" onclick="history.back()"><span class="material-symbols-outlined text-[22px]">arrow_back</span></button><h1 class="font-headline-sm text-headline-sm text-on-surface truncate font-semibold leading-tight">Sermon Player</h1></div><div class="flex items-center gap-space-xs"><button aria-label="Share" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors rounded-full"><span class="material-symbols-outlined text-[20px]">share</span></button><img alt="Profile" class="w-8 h-8 rounded-full object-cover ml-space-xs" src="https://lh3.googleusercontent.com/aida/AEtjO1UTczsJ1YPzKv2-52uNGYOvC_5rgm5Vx2jVPQnEgSpXy8VQpfwMHRIQ3Yv-hMgKtgnQeP8GUCpGJQNz2TJu9WADGITDgZqq93pupaInBemFsIL3ZD_B1rU8INDLXslZBAsK1GKHfyGwcM586JD88DfIF2j0U3q0KIPhx4irMfMdr0HYS9y7y_I3--FApjg9KI8JdhR4Pi0Z3Rh0-DyJem2Jgv-F78uZkdG5Sw_LgPqB"/></div></div></header><main class="flex-1 flex flex-col relative w-full pt-14 pb-safe bg-surface"><div class="flex flex-col w-full">
+<!-- Modal Backdrop/Atmosphere Container -->
+<div class="w-full flex flex-col items-center px-margin pb-space-xl">
+<!-- Top Modal Header Bar with Grab Handle & Actions -->
+<div class="w-full max-w-[360px] flex flex-col items-center pt-space-xs pb-space-sm">
+<!-- Drag Handle -->
+<div class="w-9 h-1 bg-outline-variant/60 rounded-full mb-space-sm"></div>
+<!-- Action Nav Row -->
+<div class="w-full flex items-center justify-between">
+<button aria-label="Minimize player" class="w-12 h-12 flex items-center justify-center text-on-surface hover:text-primary-container transition-colors rounded-full active:scale-95" id="minimize-btn">
+<span class="material-symbols-outlined text-[24px]">keyboard_arrow_down</span>
+</button>
+<div class="flex flex-col items-center text-center">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-text-tertiary">Sermon Audio</span>
+<span class="font-label-lg text-label-lg text-on-surface">Now Playing</span>
+</div>
+<button aria-label="Audio output route" class="w-12 h-12 flex items-center justify-center text-on-surface-variant hover:text-primary-container transition-colors rounded-full active:scale-95" id="airplay-btn">
+<span class="material-symbols-outlined text-[22px]">airplay</span>
+</button>
+</div>
+</div>
+<!-- Central Featured Artwork Showcase -->
+<div class="relative w-[240px] h-[240px] my-space-sm rounded-xl overflow-hidden shadow-xl bg-surface-container-high flex items-center justify-center">
+<img class="w-full h-full object-cover" data-alt="High contrast editorial modern sermon series cover titled Walking in Sonship Part Three. Deep royal navy tones, warm golden ambient glowing ring motif in center, clean minimalist typography, solemn reverent church aesthetic, architectural geometry and gentle sacred illumination." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDV-ppPWzCceiZEoE-xej5kK9Tu5GNofUqGZfhYgisDJpZ8l1k5Z2hbRZ5aKx7070aTeOHPvQNaymA8BKqLccQBPKJq0dmf7BDb2Sumy-6rCN1d7D4lyzfxKZzog7v4dKZsecP2pGxcLrGAEWgCL9ThTZuq8F7YNkvPAuwgcj0_10FMTYr1_crEV4Xtpi_unc0Y2aW74OqaVLB6BRXxeqxOxqbtMcvjgXBRLZ5r02A"/>
+<!-- Overlay Subtle Brand Badge Tag -->
+<div class="absolute top-3 left-3 bg-inverse-surface/85 backdrop-blur-md px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-inverse-on-surface">Series 03</span>
+</div>
+<!-- Live Chapter Watermark Marker -->
+<div class="absolute bottom-3 right-3 bg-surface-container-lowest/90 backdrop-blur-md px-2 py-0.5 rounded-md shadow-sm">
+<span class="font-label-sm text-label-sm text-primary font-semibold">PART 3</span>
+</div>
+</div>
+<!-- Track Metadata & Scripture Tag -->
+<div class="w-full max-w-[360px] flex flex-col items-center text-center mt-space-sm mb-space-xs">
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold tracking-tight">Walking in Sonship — Part 3</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+        Pastor Wale • Sunday Celebration • 16 Feb 2025
+      </p>
+<!-- Scripture Interactive Chip Badge -->
+<div class="mt-space-sm flex items-center justify-center gap-space-xs">
+<button class="h-8 px-3 rounded-full bg-brand-tint text-primary hover:bg-primary-fixed transition-colors flex items-center gap-1.5 active:scale-95 shadow-sm" id="scripture-badge">
+<span class="material-symbols-outlined text-[16px] text-secondary">menu_book</span>
+<span class="font-label-md text-label-md">Romans 8:14–17</span>
+<span class="material-symbols-outlined text-[16px] text-text-tertiary">arrow_drop_down</span>
+</button>
+<button aria-label="Bookmark timestamp" class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors active:scale-90" id="bookmark-btn">
+<span class="material-symbols-outlined text-[18px]">bookmark_border</span>
+</button>
+</div>
+</div>
+<!-- Scrubber Timeline & Network Streaming Badge -->
+<div class="w-full max-w-[360px] mt-space-sm flex flex-col">
+<!-- Interactive Waveform/Slider Container -->
+<div class="relative w-full py-2 flex items-center cursor-pointer group" id="scrubber-bar">
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden relative">
+<!-- Filled Progress -->
+<div class="h-full bg-primary-container rounded-full" style="width: 41.3%;"></div>
+</div>
+<!-- Scrubber Thumb (48dp accessible trigger zone) -->
+<div class="absolute left-[41.3%] -translate-x-1/2 w-6 h-6 flex items-center justify-center">
+<div class="w-3.5 h-3.5 bg-primary rounded-full shadow-md transition-transform group-hover:scale-125"></div>
+</div>
+</div>
+<!-- Timestamps -->
+<div class="w-full flex items-center justify-between font-label-sm text-label-sm text-text-tertiary px-0.5">
+<span id="current-time">24:18</span>
+<span id="remaining-time">-34:22</span>
+</div>
+<!-- Data Saver & Bitrate Indicator Pill -->
+<div class="self-center mt-space-xs inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-semantic-success" style="font-variation-settings: 'FILL' 1;">eco</span>
+<span class="font-label-sm text-label-sm">AAC 64kbps • Data Saver Active</span>
+</div>
+</div>
+<!-- Primary Center Playback Controls -->
+<div class="w-full max-w-[360px] mt-space-md flex items-center justify-center gap-space-lg">
+<!-- Skip Back 15s -->
+<button aria-label="Replay 15 seconds" class="w-12 h-12 rounded-full flex flex-col items-center justify-center text-on-surface hover:text-primary-container transition-transform active:scale-90" id="skip-back">
+<span class="material-symbols-outlined text-[30px]">export_notes</span>
+</button>
+<!-- Main Play / Pause Circle (64x64 dp, #1F4E9C) -->
+<button aria-label="Play or pause" class="w-16 h-16 rounded-full bg-primary-container text-on-primary shadow-lg flex items-center justify-center hover:opacity-95 active:scale-95 transition-transform" id="play-pause-btn">
+<span class="material-symbols-outlined text-[36px]" id="play-icon" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<!-- Skip Forward 15s -->
+<button aria-label="Forward 15 seconds" class="w-12 h-12 rounded-full flex flex-col items-center justify-center text-on-surface hover:text-primary-container transition-transform active:scale-90" id="skip-forward">
+<span class="material-symbols-outlined text-[30px]">apps</span>
+</button>
+</div>
+<!-- Secondary Commute & Listening Utility Grid -->
+<div class="w-full max-w-[360px] mt-space-lg pt-space-xs flex flex-col gap-space-sm">
+<!-- Utility Row 1: Speeds, Sleep, Quality -->
+<div class="w-full grid grid-cols-3 gap-space-sm">
+<!-- Speed Toggle Pill -->
+<button class="h-12 px-3 rounded-lg bg-surface-container flex flex-col items-center justify-center hover:bg-surface-container-high transition-colors active:scale-95" id="speed-toggle">
+<span class="font-label-sm text-label-sm text-text-tertiary">Speed</span>
+<span class="font-label-md text-label-md text-primary font-semibold" id="speed-label">1.25×</span>
+</button>
+<!-- Sleep Timer -->
+<button class="h-12 px-3 rounded-lg bg-surface-container flex flex-col items-center justify-center hover:bg-surface-container-high transition-colors active:scale-95" id="sleep-toggle">
+<span class="font-label-sm text-label-sm text-text-tertiary">Timer</span>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">bedtime</span>
+<span class="font-label-md text-label-md text-on-surface font-semibold" id="sleep-label">Off</span>
+</div>
+</button>
+<!-- Quality / Stream Selector -->
+<button class="h-12 px-3 rounded-lg bg-surface-container flex flex-col items-center justify-center hover:bg-surface-container-high transition-colors active:scale-95" id="quality-toggle">
+<span class="font-label-sm text-label-sm text-text-tertiary">Audio</span>
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate max-w-full">Std 24MB</span>
+</button>
+</div>
+<!-- Utility Row 2: Offline Download & Scripture Notes Tabs -->
+<div class="w-full grid grid-cols-2 gap-space-sm">
+<!-- Download Offline Button with Progress state -->
+<button class="h-12 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between active:scale-95 text-left" id="download-btn">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[20px] text-secondary">download_for_offline</span>
+<div class="flex flex-col truncate">
+<span class="font-label-md text-label-md text-on-surface truncate">Download</span>
+<span class="font-label-sm text-label-sm text-text-tertiary">Available offline</span>
+</div>
+</div>
+<!-- Download Progress Indicator mini circle -->
+<div class="w-2.5 h-2.5 rounded-full bg-semantic-success flex-shrink-0"></div>
+</button>
+<!-- Sermon Study Notes / Scripture Toggle -->
+<button class="h-12 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between active:scale-95 text-left" id="notes-btn">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[20px] text-primary">edit_note</span>
+<div class="flex flex-col truncate">
+<span class="font-label-md text-label-md text-on-surface truncate">Study Notes</span>
+<span class="font-label-sm text-label-sm text-text-tertiary">4 Reflections</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[18px] text-text-tertiary flex-shrink-0">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- Collapsible Scripture Reader Bottom Drawer (Preview Area) -->
+<div class="w-full max-w-[360px] mt-space-md p-space-md rounded-xl bg-brand-tint shadow-sm flex flex-col gap-space-xs transition-all" id="scripture-drawer">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px] text-secondary">local_library</span>
+<span class="font-label-md text-label-md text-primary uppercase tracking-wider font-semibold">Scripture In Focus</span>
+</div>
+<span class="font-label-sm text-label-sm text-text-tertiary">ESV</span>
+</div>
+<!-- Scripture Quote Card with Warm Accent Border -->
+<div class="mt-1 pl-3 bg-surface-container-lowest/80 rounded-lg p-3">
+<p class="font-scripture-body text-scripture-body text-on-surface italic leading-relaxed">
+          “For all who are led by the Spirit of God are sons of God. For you did not receive the spirit of slavery to fall back into fear, but you have received the Spirit of adoption as sons, by whom we cry, ‘Abba! Father!’”
+        </p>
+<span class="mt-2 block font-label-md text-label-md text-secondary font-semibold text-right">Romans 8:14–15</span>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    // Interactive states for playback toggling
+    const playPauseBtn = document.getElementById('play-pause-btn');
+    const playIcon = document.getElementById('play-icon');
+    let isPlaying = true;
+
+    playPauseBtn?.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      if (playIcon) {
+        playIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+      }
+    });
+
+    // Speed toggle cycling: 1.0x -> 1.25x -> 1.5x -> 2.0x -> 1.0x
+    const speedToggle = document.getElementById('speed-toggle');
+    const speedLabel = document.getElementById('speed-label');
+    const speeds = ['1.0×', '1.25×', '1.5×', '2.0×'];
+    let currentSpeedIndex = 1;
+
+    speedToggle?.addEventListener('click', () => {
+      currentSpeedIndex = (currentSpeedIndex + 1) % speeds.length;
+      if (speedLabel) {
+        speedLabel.textContent = speeds[currentSpeedIndex];
+      }
+    });
+
+    // Sleep timer cycle: Off -> 15m -> 30m -> End of Sermon
+    const sleepToggle = document.getElementById('sleep-toggle');
+    const sleepLabel = document.getElementById('sleep-label');
+    const timers = ['Off', '15m', '30m', 'End'];
+    let currentTimerIndex = 0;
+
+    sleepToggle?.addEventListener('click', () => {
+      currentTimerIndex = (currentTimerIndex + 1) % timers.length;
+      if (sleepLabel) {
+        sleepLabel.textContent = timers[currentTimerIndex];
+      }
+    });
+
+    // Bookmark notification micro-interaction
+    const bookmarkBtn = document.getElementById('bookmark-btn');
+    let isBookmarked = false;
+    bookmarkBtn?.addEventListener('click', () => {
+      isBookmarked = !isBookmarked;
+      const icon = bookmarkBtn.querySelector('.material-symbols-outlined');
+      if (icon) {
+        icon.textContent = isBookmarked ? 'bookmark' : 'bookmark_border';
+        icon.style.fontVariationSettings = isBookmarked ? "'FILL' 1" : "'FILL' 0";
+      }
+    });
+  })();
+</script></main></body></html>

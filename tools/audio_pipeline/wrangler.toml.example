@@ -1,0 +1,13 @@
+name = "hof-audio-cdn"
+main = "worker_upload_portal.js"
+compatibility_date = "2026-01-01"
+
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "hof-audio"
+
+# Before deploying:
+#   wrangler r2 bucket create hof-audio
+#   wrangler secret put UPLOAD_PASSCODE
+#   wrangler deploy
+

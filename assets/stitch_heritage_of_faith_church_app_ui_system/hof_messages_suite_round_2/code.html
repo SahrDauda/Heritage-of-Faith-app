@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#fff8f4;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-secondary-fixed": "#2c1600", "error-container": "#ffdad6", "primary-fixed": "#d8e2ff", "on-secondary-container": "#6c3e00", "secondary-fixed": "#ffdcbd", "surface-bright": "#fff8f4", "surface-container-highest": "#eae1da", "background": "#fff8f4", "on-tertiary-fixed": "#311300", "error": "#ba1a1a", "surface-container-high": "#f0e6e0", "surface-container-low": "#fcf2eb", "inverse-on-surface": "#f9efe8", "secondary-fixed-dim": "#ffb86d", "inverse-primary": "#aec6ff", "surface-tint": "#315cab", "secondary-container": "#ffa538", "on-tertiary-container": "#ffb382", "on-secondary": "#ffffff", "on-tertiary": "#ffffff", "outline": "#737782", "tertiary-container": "#833d00", "on-primary-fixed": "#001a43", "on-primary-container": "#aac3ff", "surface-variant": "#eae1da", "surface": "#fff8f4", "primary": "#00377d", "on-surface": "#1f1b17", "outline-variant": "#c3c6d3", "primary-container": "#1f4e9c", "tertiary-fixed-dim": "#ffb689", "primary-fixed-dim": "#aec6ff", "on-background": "#1f1b17", "surface-container-lowest": "#ffffff", "on-surface-variant": "#434751", "on-primary-fixed-variant": "#0e4491", "secondary": "#8a5100", "on-primary": "#ffffff", "surface-dim": "#e1d8d2", "on-tertiary-fixed-variant": "#743500", "surface-container": "#f6ece5", "on-secondary-fixed-variant": "#683c00", "tertiary-fixed": "#ffdbc8", "tertiary": "#602b00", "inverse-surface": "#34302b", "on-error": "#ffffff", "on-error-container": "#93000a" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-lg": "1.5rem", "margin-tablet": "2rem", "space-sm": "0.5rem", "gutter-tablet": "1.5rem", "margin": "1rem", "space-xl": "2.5rem", "space-xs": "0.25rem", "gutter": "1rem", "space-md": "1rem" }, "fontFamily": { "body-md": ["\"Source Sans 3\""], "headline-md": ["\"Source Sans 3\""], "label-sm": ["\"Source Sans 3\""], "label-md": ["\"Source Sans 3\""], "headline-lg": ["\"Source Sans 3\""], "body-lg": ["\"Source Sans 3\""], "scripture-quote": ["Newsreader"], "scripture-quote-mobile": ["Newsreader"], "editorial-body": ["Newsreader"], "body-sm": ["\"Source Sans 3\""], "headline-sm": ["\"Source Sans 3\""], "display-script": ["Kaushan Script"] }, "fontSize": { "body-md": ["15px", { "lineHeight": "22px", "fontWeight": "400" }], "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }], "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-md": ["15px", { "lineHeight": "20px", "letterSpacing": "0.02em", "fontWeight": "600" }], "headline-lg": ["28px", { "lineHeight": "36px", "fontWeight": "700" }], "body-lg": ["17px", { "lineHeight": "26px", "fontWeight": "400" }], "scripture-quote": ["20px", { "lineHeight": "32px", "letterSpacing": "0.01em", "fontWeight": "400" }], "scripture-quote-mobile": ["18px", { "lineHeight": "28px", "letterSpacing": "0.01em", "fontWeight": "400" }], "editorial-body": ["17px", { "lineHeight": "28px", "fontWeight": "400" }], "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "display-script": ["30px", { "lineHeight": "38px", "fontWeight": "400" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-14 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><div class="w-9 h-9 flex items-center justify-center"><svg class="w-8 h-8 text-primary-container" fill="none" viewbox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="12.5" stroke="currentColor" stroke-dasharray="70 12" stroke-linecap="round" stroke-width="2.25"></circle><circle cx="16" cy="16" fill="none" opacity="0.65" r="5.5" stroke="currentColor" stroke-width="1.75"></circle></svg></div><div class="flex flex-col justify-center"><span class="font-headline-sm text-headline-sm text-on-surface font-bold leading-none tracking-tight">HOF</span><span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold leading-tight">Heritage of Faith</span></div></div><div class="flex items-center"><button aria-label="Notifications" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface hover:text-primary-container transition-colors"><span class="material-symbols-outlined text-[24px]">notifications</span></button></div></div></header><main class="flex-1 flex flex-col relative w-full pt-14 pb-32 bg-surface"><div class="flex flex-col w-full">
+<!-- Content Header Area: Mode Toggle & Search -->
+<div class="px-margin pt-space-sm pb-space-xs flex flex-col gap-space-sm">
+<!-- Tactile Mode Segmented Switch -->
+<div class="relative w-full h-10 p-1 bg-surface-container-high rounded-[8px] flex items-center select-none shadow-inner">
+<div class="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] bg-surface-container-lowest rounded-[6px] shadow-sm transition-transform duration-200 ease-out pointer-events-none" id="segmentPill"></div>
+<button class="relative flex-1 h-full z-10 flex items-center justify-center gap-1.5 font-label-md text-label-md text-primary font-semibold transition-colors duration-150" id="toggleAudioBtn" onclick="switchMediaMode('audio')" type="button">
+<span class="material-symbols-outlined text-[18px]">mic</span>
+<span>Audio</span>
+</button>
+<button class="relative flex-1 h-full z-10 flex items-center justify-center gap-1.5 font-label-md text-label-md text-on-surface-variant font-medium transition-colors duration-150" id="toggleVideoBtn" onclick="switchMediaMode('video')" type="button">
+<span class="material-symbols-outlined text-[18px]">play_circle</span>
+<span>Video</span>
+</button>
+</div>
+<!-- Search Input -->
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-outline absolute left-3 pointer-events-none text-[20px]">search</span>
+<input class="w-full h-12 pl-10 pr-10 bg-surface-container-lowest rounded-[10px] text-on-surface placeholder-outline font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary shadow-sm" placeholder="Search series, speakers, scriptures..." type="text"/>
+<button aria-label="Voice Search" class="absolute right-1 w-10 h-10 flex items-center justify-center text-outline hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[19px]">mic_none</span>
+</button>
+</div>
+<!-- Filter Chips Row (Horizontal Scroll) -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-1 -mx-margin px-margin scrollbar-none">
+<!-- Series Selector -->
+<button class="h-9 px-3 rounded-[6px] bg-surface-container-low text-on-surface font-label-sm text-label-sm font-semibold flex items-center gap-1 shrink-0 active:bg-surface-container" type="button">
+<span>Series</span>
+<span class="material-symbols-outlined text-[15px] text-outline">arrow_drop_down</span>
+</button>
+<!-- Speaker Filter -->
+<button class="h-9 px-3 rounded-[6px] bg-surface-container-low text-on-surface font-label-sm text-label-sm font-semibold flex items-center gap-1 shrink-0 active:bg-surface-container" type="button">
+<span>Speaker: Pastor Wale</span>
+<span class="material-symbols-outlined text-[15px] text-outline">arrow_drop_down</span>
+</button>
+<!-- Year Filter -->
+<button class="h-9 px-3 rounded-[6px] bg-surface-container-low text-on-surface font-label-sm text-label-sm font-semibold flex items-center gap-1 shrink-0 active:bg-surface-container" type="button">
+<span>Year: 2025</span>
+<span class="material-symbols-outlined text-[15px] text-outline">arrow_drop_down</span>
+</button>
+<!-- Data Saver Active Chip -->
+<button class="h-9 px-3 rounded-[6px] bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shrink-0 transition-colors" id="dataSaverChip" onclick="toggleDataSaver()" type="button">
+<span class="material-symbols-outlined text-[16px] text-secondary">offline_bolt</span>
+<span id="dataSaverLabel">Data-Saver: 64kbps AAC</span>
+</button>
+</div>
+</div>
+<!-- Featured Message Section -->
+<section class="px-margin mt-space-md">
+<div class="w-full bg-surface-container-lowest rounded-[14px] p-space-md shadow-sm flex flex-col gap-space-sm relative overflow-hidden">
+<!-- Accent Top Banner -->
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-surface-container text-secondary font-label-sm text-label-sm uppercase tracking-wider font-bold">
+<span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">star</span>
+          Featured Sermon
+        </span>
+<!-- Download State Pill -->
+<button class="h-8 px-2.5 rounded-full bg-surface-container-low text-primary-container font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-all active:scale-95" id="featuredOfflineBtn" onclick="toggleDownloadState(this)" type="button">
+<span class="material-symbols-outlined text-[16px]">cloud_done</span>
+<span>Available offline</span>
+</button>
+</div>
+<!-- Sermon Title & Preacher Meta -->
+<div class="flex flex-col gap-1">
+<h2 class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">Spirit of Sonship, Part 4</h2>
+<div class="flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="font-semibold text-on-surface">Pastor Wale</span>
+<span>•</span>
+<span>Romans 8:14–17 NKJV</span>
+</div>
+</div>
+<!-- Scripture Quote Excerpt -->
+<div class="p-3 bg-surface-container-low rounded-[10px] flex items-start gap-2.5">
+<span class="material-symbols-outlined text-primary-container text-[20px] shrink-0 mt-0.5">format_quote</span>
+<p class="font-scripture-quote-mobile text-scripture-quote-mobile italic text-on-surface leading-snug">
+          “For as many as are led by the Spirit of God, these are sons of God. For you did not receive the spirit of bondage again to fear...”
+        </p>
+</div>
+<!-- File specs & Primary Action CTA -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2 text-outline font-label-sm text-label-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">schedule</span>
+<span>58 min</span>
+</span>
+<span>•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">save</span>
+<span id="featuredSizeBadge">24 MB</span>
+</span>
+</div>
+<button class="h-12 px-5 rounded-[10px] bg-primary text-on-primary font-label-md text-label-md font-bold flex items-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all" onclick="playSermon('Spirit of Sonship, Part 4', 'Pastor Wale', 'Romans 8:14–17', '58 min')" type="button">
+<span class="material-symbols-outlined text-[20px]" id="primaryActionIcon" style="font-variation-settings: 'FILL' 1;">headphones</span>
+<span id="primaryActionCopy">Listen</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Recent Sunday Series 2-Column Grid -->
+<section class="px-margin mt-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Recent Sermon Series</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Thematic foundational studies</span>
+</div>
+<a class="h-10 px-2 flex items-center font-label-md text-label-md text-primary font-bold hover:underline" href="#">
+        See All
+      </a>
+</div>
+<!-- 2-Column 3:4 Poster Grid -->
+<div class="grid grid-cols-2 gap-space-sm">
+<!-- Series 1 -->
+<div class="flex flex-col bg-surface-container-lowest rounded-[8px] overflow-hidden shadow-sm group cursor-pointer active:scale-[0.99] transition-transform">
+<div class="relative w-full aspect-[3/4] bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Warm atmospheric visual depicting luminous gentle spiritual light breaking through dawn sky over open hands, liturgical gold ochre tone, sacred reverence, editorial minimalism" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDChhu-CS0b-CB3FHKHRhF21z8b-lhpHf7BkaM2wKxUiBzi2FIikAzo_LFXV7pgsDsB3hij801Ztut9AP9FnXXWotA7YpjJyTFNoGAD59-J3K8nJpkYKOKzM1LGiuz1UNZPH6maV2o4du-ZhN13H2NsNFuCOOh9qbBtGljoY0KYzvERtgzX76jRdlmqwdo1F9BkD5b5d9m0yAxVazHts_TyKnNUo5LylAk6Ly47Wvc"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/90 via-inverse-surface/30 to-transparent flex flex-col justify-end p-3 text-inverse-on-surface">
+<span class="font-label-sm text-[10px] uppercase font-bold tracking-wider text-secondary-fixed">Sundays • May</span>
+<h4 class="font-headline-sm text-headline-sm font-bold leading-tight mt-0.5 text-inverse-on-surface">The Power of the Spirit</h4>
+<span class="font-body-sm text-[12px] opacity-90 mt-1">5 Parts</span>
+</div>
+</div>
+</div>
+<!-- Series 2 -->
+<div class="flex flex-col bg-surface-container-lowest rounded-[8px] overflow-hidden shadow-sm group cursor-pointer active:scale-[0.99] transition-transform">
+<div class="relative w-full aspect-[3/4] bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Traditional sanctuary interior with natural morning sunbeams casting long shadows across warm wooden pulpit and heritage open Bible, warm honey tone" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD5ykgUdjL3SaOCYEp4LR8-DUCeiH7c_5vYxLzI-uA-BnoanfySoV7k0AvKSbFTNGRzNhFyrQt7LpJq22j96I2hEjSNwaEZM6cQPLpXDtb4ziJiH-zZXhHABp77FqnJsxdESRJcrlWxmn9iTBVJYCjLyqqR-5CPShlW7F4Vi15kAyEy8hI8nAkV0vosCDZ6MPP-uB10C1OvPWQxIfjo15ZHWew5RMiX3Jpjn7G2Es4"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/90 via-inverse-surface/30 to-transparent flex flex-col justify-end p-3 text-inverse-on-surface">
+<span class="font-label-sm text-[10px] uppercase font-bold tracking-wider text-secondary-fixed">Sundays • April</span>
+<h4 class="font-headline-sm text-headline-sm font-bold leading-tight mt-0.5 text-inverse-on-surface">Spirit of Sonship</h4>
+<span class="font-body-sm text-[12px] opacity-90 mt-1">4 Parts</span>
+</div>
+</div>
+</div>
+<!-- Series 3 -->
+<div class="flex flex-col bg-surface-container-lowest rounded-[8px] overflow-hidden shadow-sm group cursor-pointer active:scale-[0.99] transition-transform">
+<div class="relative w-full aspect-[3/4] bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Close up of reverent community gathered in warm ambient church light, warm earthen tones, contemplative fellowship, soft depth of field" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAJT55XwdwE687XvouF4rzlJLkgEUQRVLXV4XefdUkduFhoPg8t6iwqkMe6u4iFCQ7TYJDpiV48JIYRPMpluP1WL7v0W47-5lCck8rzYIhAKiJhrVPQeYm_VjcH9GaKxrHZUuKO1vFe9DecjckTOftGLvENkHEROnmAugZxO5fN4p7SB80MVDICFEU4huAr6NSKrOy-hysUwq5fQoLGGHGfH3jCnUktb3AXQxnrB0M"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/90 via-inverse-surface/30 to-transparent flex flex-col justify-end p-3 text-inverse-on-surface">
+<span class="font-label-sm text-[10px] uppercase font-bold tracking-wider text-secondary-fixed">Wednesdays • April</span>
+<h4 class="font-headline-sm text-headline-sm font-bold leading-tight mt-0.5 text-inverse-on-surface">Soul Winning &amp; Discipleship</h4>
+<span class="font-body-sm text-[12px] opacity-90 mt-1">6 Parts</span>
+</div>
+</div>
+</div>
+<!-- Series 4 -->
+<div class="flex flex-col bg-surface-container-lowest rounded-[8px] overflow-hidden shadow-sm group cursor-pointer active:scale-[0.99] transition-transform">
+<div class="relative w-full aspect-[3/4] bg-surface-container-high overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Spiritual growth allegory represented by ancient flourishing olive branch illuminated by golden Mediterranean evening sun, deep warm shadows" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDwHm_kbH4oN4q6g0RYiQnceE6sCecrJCDK8p31oLKAN1ACeMn2BmOxabLFaEiEBoCqwS9bUb4D6h5fr94afVC-a2XmyLvLeIIrzfbuoC0VBYx48nV3EEb21c_fhCciM-FnT465d1nAgBEKvpqCVtXYFEtbY-juZGJICMV4R0IxMel8HxDxOCfhq84U2AGWMPhOKQqVsjZiUlkX9Jzou8KYQy3E4H38E_2g8ZCa8rk"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/90 via-inverse-surface/30 to-transparent flex flex-col justify-end p-3 text-inverse-on-surface">
+<span class="font-label-sm text-[10px] uppercase font-bold tracking-wider text-secondary-fixed">Wednesdays • March</span>
+<h4 class="font-headline-sm text-headline-sm font-bold leading-tight mt-0.5 text-inverse-on-surface">Growing Up Spiritually</h4>
+<span class="font-body-sm text-[12px] opacity-90 mt-1">4 Parts</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Midweek Teachings List -->
+<section class="px-margin mt-space-lg mb-space-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Midweek Teachings</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Wednesday Bible Study archives</span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary font-bold">48 Messages</span>
+</div>
+<!-- Inset List Container -->
+<div class="flex flex-col gap-2">
+<!-- Item 1: Downloaded State -->
+<div class="w-full bg-surface-container-low rounded-[10px] p-3 flex items-center justify-between gap-space-sm shadow-sm transition-all hover:bg-surface-container">
+<div class="min-w-0 flex-1 flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary font-semibold">Wed, May 7, 2025</span>
+<h4 class="font-label-md text-label-md font-bold text-on-surface truncate mt-0.5">The Work of the Holy Spirit in You</h4>
+<div class="flex items-center gap-2 mt-1 text-on-surface-variant font-body-sm text-body-sm">
+<span>44 min</span>
+<span>•</span>
+<span>19 MB</span>
+<span>•</span>
+<span class="inline-flex items-center text-primary-container gap-0.5 text-[12px] font-semibold">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+              Downloaded
+            </span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Play Message" class="w-12 h-12 flex items-center justify-center rounded-full text-primary-container hover:bg-surface-container-highest transition-colors active:scale-95" onclick="playSermon('The Work of the Holy Spirit in You', 'Pastor Wale', 'Wed, May 7', '44 min')" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+</div>
+</div>
+<!-- Item 2: Downloading Progress State -->
+<div class="w-full bg-surface-container-low rounded-[10px] p-3 flex items-center justify-between gap-space-sm shadow-sm transition-all hover:bg-surface-container">
+<div class="min-w-0 flex-1 flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary font-semibold">Wed, Apr 30, 2025</span>
+<h4 class="font-label-md text-label-md font-bold text-on-surface truncate mt-0.5">Renewing the Mind for Kingdom Fruitfulness</h4>
+<div class="flex items-center gap-2 mt-1 text-on-surface-variant font-body-sm text-body-sm">
+<span>51 min</span>
+<span>•</span>
+<span>22 MB</span>
+<span>•</span>
+<span class="inline-flex items-center text-secondary gap-1 text-[12px] font-semibold">
+<span class="inline-block w-2.5 h-2.5 border-2 border-secondary border-t-transparent rounded-full animate-spin"></span>
+              Downloading 68%
+            </span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Play Message" class="w-12 h-12 flex items-center justify-center rounded-full text-primary-container hover:bg-surface-container-highest transition-colors active:scale-95" onclick="playSermon('Renewing the Mind for Kingdom Fruitfulness', 'Pastor Wale', 'Wed, Apr 30', '51 min')" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+</div>
+</div>
+<!-- Item 3: Ready to Download State -->
+<div class="w-full bg-surface-container-low rounded-[10px] p-3 flex items-center justify-between gap-space-sm shadow-sm transition-all hover:bg-surface-container">
+<div class="min-w-0 flex-1 flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary font-semibold">Wed, Apr 23, 2025</span>
+<h4 class="font-label-md text-label-md font-bold text-on-surface truncate mt-0.5">Walking in the Fullness of Grace</h4>
+<div class="flex items-center gap-2 mt-1 text-on-surface-variant font-body-sm text-body-sm">
+<span>47 min</span>
+<span>•</span>
+<span>20 MB</span>
+<span>•</span>
+<button class="inline-flex items-center text-outline gap-0.5 text-[12px] font-semibold hover:text-primary" onclick="startDownload(this)" type="button">
+<span class="material-symbols-outlined text-[15px]">download</span>
+<span>Download</span>
+</button>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Play Message" class="w-12 h-12 flex items-center justify-center rounded-full text-primary-container hover:bg-surface-container-highest transition-colors active:scale-95" onclick="playSermon('Walking in the Fullness of Grace', 'Pastor Wale', 'Wed, Apr 23', '47 min')" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+</div>
+</div>
+<!-- Item 4: Ready to Download State -->
+<div class="w-full bg-surface-container-low rounded-[10px] p-3 flex items-center justify-between gap-space-sm shadow-sm transition-all hover:bg-surface-container">
+<div class="min-w-0 flex-1 flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary font-semibold">Wed, Apr 16, 2025</span>
+<h4 class="font-label-md text-label-md font-bold text-on-surface truncate mt-0.5">The Law of the Spirit of Life</h4>
+<div class="flex items-center gap-2 mt-1 text-on-surface-variant font-body-sm text-body-sm">
+<span>56 min</span>
+<span>•</span>
+<span>24 MB</span>
+<span>•</span>
+<button class="inline-flex items-center text-outline gap-0.5 text-[12px] font-semibold hover:text-primary" onclick="startDownload(this)" type="button">
+<span class="material-symbols-outlined text-[15px]">download</span>
+<span>Download</span>
+</button>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Play Message" class="w-12 h-12 flex items-center justify-center rounded-full text-primary-container hover:bg-surface-container-highest transition-colors active:scale-95" onclick="playSermon('The Law of the Spirit of Life', 'Pastor Wale', 'Wed, Apr 16', '56 min')" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<script>
+  let currentMode = 'audio';
+  let isDataSaver = true;
+
+  function switchMediaMode(mode) {
+    currentMode = mode;
+    const pill = document.getElementById('segmentPill');
+    const audioBtn = document.getElementById('toggleAudioBtn');
+    const videoBtn = document.getElementById('toggleVideoBtn');
+    const primaryActionCopy = document.getElementById('primaryActionCopy');
+    const primaryActionIcon = document.getElementById('primaryActionIcon');
+    const sizeBadge = document.getElementById('featuredSizeBadge');
+
+    if (mode === 'video') {
+      pill.style.transform = 'translateX(100%)';
+      videoBtn.classList.remove('text-on-surface-variant', 'font-medium');
+      videoBtn.classList.add('text-primary', 'font-semibold');
+      audioBtn.classList.remove('text-primary', 'font-semibold');
+      audioBtn.classList.add('text-on-surface-variant', 'font-medium');
+
+      primaryActionCopy.textContent = 'Watch';
+      primaryActionIcon.textContent = 'play_arrow';
+      sizeBadge.textContent = '148 MB';
+    } else {
+      pill.style.transform = 'translateX(0)';
+      audioBtn.classList.remove('text-on-surface-variant', 'font-medium');
+      audioBtn.classList.add('text-primary', 'font-semibold');
+      videoBtn.classList.remove('text-primary', 'font-semibold');
+      videoBtn.classList.add('text-on-surface-variant', 'font-medium');
+
+      primaryActionCopy.textContent = 'Listen';
+      primaryActionIcon.textContent = 'headphones';
+      sizeBadge.textContent = isDataSaver ? '24 MB' : '48 MB';
+    }
+  }
+
+  function toggleDataSaver() {
+    isDataSaver = !isDataSaver;
+    const chip = document.getElementById('dataSaverChip');
+    const label = document.getElementById('dataSaverLabel');
+    const sizeBadge = document.getElementById('featuredSizeBadge');
+
+    if (isDataSaver) {
+      chip.className = 'h-9 px-3 rounded-[6px] bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shrink-0 transition-colors';
+      label.textContent = 'Data-Saver: 64kbps AAC';
+      if (currentMode === 'audio') sizeBadge.textContent = '24 MB';
+    } else {
+      chip.className = 'h-9 px-3 rounded-[6px] bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shrink-0 transition-colors';
+      label.textContent = 'Standard: 192kbps MP3';
+      if (currentMode === 'audio') sizeBadge.textContent = '48 MB';
+    }
+  }
+
+  function toggleDownloadState(btn) {
+    const isDownloaded = btn.classList.contains('bg-surface-container-low');
+    if (isDownloaded) {
+      btn.className = 'h-8 px-2.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-all active:scale-95';
+      btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">file_download</span><span>Download 24 MB</span>';
+    } else {
+      btn.className = 'h-8 px-2.5 rounded-full bg-surface-container-low text-primary-container font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-all active:scale-95';
+      btn.innerHTML = '<span class="material-symbols-outlined text-[16px]">cloud_done</span><span>Available offline</span>';
+    }
+  }
+
+  function startDownload(btn) {
+    const parent = btn.parentElement;
+    parent.innerHTML = `
+      <span class="inline-flex items-center text-secondary gap-1 text-[12px] font-semibold">
+        <span class="inline-block w-2.5 h-2.5 border-2 border-secondary border-t-transparent rounded-full animate-spin"></span>
+        Downloading 12%
+      </span>
+    `;
+    setTimeout(() => {
+      parent.innerHTML = `
+        <span class="inline-flex items-center text-primary-container gap-0.5 text-[12px] font-semibold">
+          <span class="material-symbols-outlined text-[15px]">check_circle</span>
+          Downloaded
+        </span>
+      `;
+    }, 2000);
+  }
+
+  function playSermon(title, preacher, seriesMeta, duration) {
+    const miniPlayer = document.querySelector('aside');
+    if (miniPlayer) {
+      const titleEl = miniPlayer.querySelector('.font-label-md');
+      const subEl = miniPlayer.querySelector('.font-body-sm');
+      if (titleEl) titleEl.textContent = title;
+      if (subEl) subEl.textContent = `${preacher} • ${duration}`;
+      
+      const playIcon = miniPlayer.querySelector('button.bg-primary-container .material-symbols-outlined');
+      if (playIcon) playIcon.textContent = 'pause';
+    }
+  }
+</script></main><aside class="fixed bottom-16 inset-x-0 z-40 bg-surface-container-low/95 backdrop-blur-xl shadow-[0_-2px_10px_rgba(30,26,22,0.04)]"><div class="h-14 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0 flex-1"><div class="w-10 h-10 rounded-lg bg-surface-container-high flex-shrink-0 flex items-center justify-center overflow-hidden"><div class="w-full h-full bg-primary-container flex items-center justify-center text-on-primary"><span class="material-symbols-outlined text-[20px]">menu_book</span></div></div><div class="min-w-0 flex-1 flex flex-col justify-center"><span class="font-label-md text-label-md text-on-surface font-semibold truncate leading-tight">Spirit of Sonship, Part 4</span><span class="font-body-sm text-body-sm text-on-surface-variant truncate leading-tight mt-0.5">Pastor Wale</span></div></div><div class="flex items-center gap-space-xs flex-shrink-0"><button aria-label="Play or Pause Sermon" class="w-11 h-11 rounded-full bg-primary-container text-on-primary flex items-center justify-center hover:opacity-90 active:scale-95 transition-all"><span class="material-symbols-outlined text-[22px]">play_arrow</span></button><button aria-label="Close Mini Player" class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[20px]">close</span></button></div></div></aside><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-4px_16px_rgba(30,26,22,0.03)]" data-active-classes="text-primary-container"><div class="flex items-center justify-around h-16 px-space-xs"><a class="flex flex-col items-center justify-center w-14 h-14 text-on-surface-variant group relative transition-colors" data-path="home" href="#"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a3 3 0 0 0-6 0v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path><circle cx="12" cy="15" r="2.5"></circle></svg><span class="font-label-sm text-[11px] leading-tight mt-0.5 font-medium">Home</span><span class="w-1 h-1 rounded-full bg-current opacity-0 group-[.active]:opacity-100 transition-opacity mt-0.5"></span></a><a aria-current="page" class="flex flex-col items-center justify-center w-14 h-14 group relative transition-colors text-primary-container" data-path="messages" href="#"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="46 6"></circle><polygon fill="currentColor" points="10,8.5 16,12 10,15.5" stroke="none"></polygon></svg><span class="font-label-sm text-[11px] leading-tight mt-0.5 font-medium">Messages</span><span class="w-1 h-1 rounded-full bg-current opacity-0 group-[.active]:opacity-100 transition-opacity mt-0.5"></span></a><a class="flex flex-col items-center justify-center w-14 h-14 text-on-surface-variant group relative transition-colors" data-path="read" href="#"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M3 6.5C3 5.4 4 4.5 5.5 4.5C8 4.5 10.5 5.5 12 7C13.5 5.5 16 4.5 18.5 4.5C20 4.5 21 5.4 21 6.5V18.5C21 19.5 20 20 18.5 20C16 20 13.5 19 12 17.5C10.5 19 8 20 5.5 20C4 20 3 19.5 3 18.5Z"></path><line x1="12" x2="12" y1="7" y2="17.5"></line></svg><span class="font-label-sm text-[11px] leading-tight mt-0.5 font-medium">Read</span><span class="w-1 h-1 rounded-full bg-current opacity-0 group-[.active]:opacity-100 transition-opacity mt-0.5"></span></a><a class="flex flex-col items-center justify-center w-14 h-14 text-on-surface-variant group relative transition-colors" data-path="connect" href="#"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="9" cy="12" r="5.5" stroke-dasharray="30 4"></circle><circle cx="15" cy="12" r="5.5" stroke-dasharray="30 4"></circle></svg><span class="font-label-sm text-[11px] leading-tight mt-0.5 font-medium">Connect</span><span class="w-1 h-1 rounded-full bg-current opacity-0 group-[.active]:opacity-100 transition-opacity mt-0.5"></span></a><a class="flex flex-col items-center justify-center w-14 h-14 text-on-surface-variant group relative transition-colors" data-path="more" href="#"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="6" cy="12" fill="currentColor" r="1.5"></circle><circle cx="12" cy="12" fill="currentColor" r="1.5"></circle><circle cx="18" cy="12" fill="currentColor" r="1.5"></circle></svg><span class="font-label-sm text-[11px] leading-tight mt-0.5 font-medium">More</span><span class="w-1 h-1 rounded-full bg-current opacity-0 group-[.active]:opacity-100 transition-opacity mt-0.5"></span></a></div></nav></body></html>
