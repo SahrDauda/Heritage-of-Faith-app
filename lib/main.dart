@@ -8,13 +8,16 @@ import 'core/services/audio/hof_audio_handler.dart';
 import 'core/services/audio/player_controller.dart';
 import 'core/services/connectivity/connectivity_service.dart';
 import 'core/services/download/download_manager.dart';
+import 'core/services/notifications/hof_notification_service.dart';
 import 'core/services/repositories/announcements_repository.dart';
 import 'core/services/repositories/books_repository.dart';
+import 'core/services/repositories/centres_repository.dart';
 import 'core/services/repositories/live_repository.dart';
 import 'core/services/repositories/messages_repository.dart';
 import 'core/services/repositories/posts_repository.dart';
 import 'core/services/repositories/real_live_repository.dart';
 import 'core/services/repositories/remote_announcements_repository.dart';
+import 'core/services/repositories/remote_centres_repository.dart';
 import 'core/services/repositories/woocommerce_books_repository.dart';
 import 'core/services/repositories/wordpress_posts_repository.dart';
 import 'core/services/repositories/youtube_messages_repository.dart';
@@ -58,10 +61,18 @@ void main() async {
   );
   final downloadManager = DownloadManager(storage: storage, connectivity: connectivityService);
   final messagesRepository = YouTubeMessagesRepository(storage: storage);
-  final postsRepository = WordPressPostsRepository();
-  final booksRepository = WooCommerceBooksRepository();
+  final postsRepository = WordPressPostsRepository(storage: storage);
+  final booksRepository = WooCommerceBooksRepository(storage: storage);
   final announcementsRepository = RemoteAnnouncementsRepository(storage: storage);
+  final centresRepository = RemoteCentresRepository(storage: storage);
   final liveRepository = RealLiveRepository();
+  final notificationService = HofNotificationService(
+    storage: storage,
+    messagesRepository: messagesRepository,
+    liveRepository: liveRepository,
+    announcementsRepository: announcementsRepository,
+    postsRepository: postsRepository,
+  );
 
   runApp(HOFApp(
     storage: storage,
@@ -72,7 +83,9 @@ void main() async {
     postsRepository: postsRepository,
     booksRepository: booksRepository,
     announcementsRepository: announcementsRepository,
+    centresRepository: centresRepository,
     liveRepository: liveRepository,
+    notificationService: notificationService,
   ));
 }
 
@@ -85,7 +98,9 @@ class HOFApp extends StatefulWidget {
   final PostsRepository postsRepository;
   final BooksRepository booksRepository;
   final AnnouncementsRepository announcementsRepository;
+  final CentresRepository? centresRepository;
   final LiveRepository liveRepository;
+  final HofNotificationService? notificationService;
 
   const HOFApp({
     super.key,
@@ -97,7 +112,9 @@ class HOFApp extends StatefulWidget {
     required this.postsRepository,
     required this.booksRepository,
     required this.announcementsRepository,
+    this.centresRepository,
     required this.liveRepository,
+    this.notificationService,
   });
 
   @override
@@ -139,8 +156,10 @@ class _HOFAppState extends State<HOFApp> {
             postsRepository: widget.postsRepository,
             booksRepository: widget.booksRepository,
             announcementsRepository: widget.announcementsRepository,
+            centresRepository: widget.centresRepository,
             liveRepository: widget.liveRepository,
             storage: widget.storage,
+            notificationService: widget.notificationService,
             onThemeModeChanged: updateThemeMode,
           ),
         );

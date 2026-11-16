@@ -132,11 +132,14 @@ class Message {
   }
 
   factory Message.fromJson(Map<String, dynamic> json) {
+    final parsedDate = json['date'] is String
+        ? DateTime.tryParse(json['date'] as String)
+        : null;
     return Message(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
-      speaker: json['speaker'] as String? ?? 'Pastor Wale',
-      date: json['date'] != null ? DateTime.parse(json['date'] as String) : DateTime.now(),
+      speaker: json['speaker'] as String? ?? 'Rev. Peter Alabi',
+      date: parsedDate ?? DateTime.fromMillisecondsSinceEpoch(0),
       seriesId: json['seriesId'] as String? ?? '',
       partNumber: json['partNumber'] as int? ?? 1,
       scriptureRef: json['scriptureRef'] as String? ?? '',

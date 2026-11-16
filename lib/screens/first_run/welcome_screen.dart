@@ -7,6 +7,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
+import '../../core/services/notifications/hof_notification_service.dart';
 import '../../core/services/repositories/announcements_repository.dart';
 import '../../core/services/repositories/books_repository.dart';
 import '../../core/services/repositories/centres_repository.dart';
@@ -177,6 +178,7 @@ class WelcomeScreen extends StatefulWidget {
   final EventsRepository? eventsRepository;
   final TestimonyRepository? testimonyRepository;
   final void Function(ThemeMode)? onThemeModeChanged;
+  final HofNotificationService? notificationService;
   final VideoPlayerController? preloadedVideoController;
   final bool isReplay;
 
@@ -195,6 +197,7 @@ class WelcomeScreen extends StatefulWidget {
     this.eventsRepository,
     this.testimonyRepository,
     this.onThemeModeChanged,
+    this.notificationService,
     this.preloadedVideoController,
     this.isReplay = false,
   });
@@ -360,6 +363,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with WidgetsBindingObserv
           eventsRepository: widget.eventsRepository,
           testimonyRepository: widget.testimonyRepository,
           storage: widget.storage,
+          notificationService: widget.notificationService,
           onThemeModeChanged: widget.onThemeModeChanged,
         ),
       ),

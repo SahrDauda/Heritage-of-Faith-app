@@ -4,6 +4,7 @@ import '../../core/models/app_settings.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
+import '../../core/services/notifications/hof_notification_service.dart';
 import '../../core/services/repositories/announcements_repository.dart';
 import '../../core/services/repositories/books_repository.dart';
 import '../../core/services/repositories/centres_repository.dart';
@@ -35,6 +36,7 @@ class ListeningPreferenceScreen extends StatefulWidget {
   final CentresRepository? centresRepository;
   final EventsRepository? eventsRepository;
   final TestimonyRepository? testimonyRepository;
+  final HofNotificationService? notificationService;
   final void Function(ThemeMode)? onThemeModeChanged;
   final bool isReplay;
 
@@ -52,6 +54,7 @@ class ListeningPreferenceScreen extends StatefulWidget {
     this.centresRepository,
     this.eventsRepository,
     this.testimonyRepository,
+    this.notificationService,
     this.onThemeModeChanged,
     this.isReplay = false,
   });
@@ -92,6 +95,7 @@ class _ListeningPreferenceScreenState extends State<ListeningPreferenceScreen> {
           eventsRepository: widget.eventsRepository,
           testimonyRepository: widget.testimonyRepository,
           storage: widget.storage,
+          notificationService: widget.notificationService,
           onThemeModeChanged: widget.onThemeModeChanged,
         ),
       ),

@@ -6,7 +6,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../widgets/common/hof_location_map.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
+import 'locations_map_screen.dart';
 
 class CentreDetailScreen extends StatelessWidget {
   final Centre centre;
@@ -17,16 +19,19 @@ class CentreDetailScreen extends StatelessWidget {
   });
 
   void _getDirections(BuildContext context) {
-    final query = Uri.encodeComponent('${centre.name}, ${centre.address}, ${centre.city}, Nigeria');
-    final mapsUrl = 'https://www.google.com/maps/search/?api=1&query=$query';
-    ExternalLinkSheet.show(context, url: mapsUrl);
+    ExternalLinkSheet.show(
+      context,
+      url: centre.googleMapsDirectionsUrl,
+      destinationName: '${centre.name} on Maps',
+    );
   }
 
-  void _callCentre(BuildContext context) {
-    if (centre.phone.isNotEmpty) {
+  void _callPhone(BuildContext context, String rawPhone, {String? label}) {
+    if (rawPhone.isNotEmpty) {
       ExternalLinkSheet.show(
         context,
-        url: 'tel:${centre.phone.replaceAll(' ', '')}',
+        url: 'tel:${rawPhone.replaceAll(' ', '')}',
+        destinationName: label ?? centre.name,
       );
     }
   }
@@ -35,17 +40,18 @@ class CentreDetailScreen extends StatelessWidget {
     final scheduleSummary = centre.serviceSchedules
         .map((s) => '• ${s.dayOfWeek} ${s.timeText}: ${s.title}')
         .join('\n');
+    final phones = centre.allPhones.join(', ');
     final text = '''
 ${centre.name} (${centre.typeLabel})
-${centre.address}, ${centre.city}, ${centre.state}
-
-Service Times:
-$scheduleSummary
-
-Phone: ${centre.phone}
+${centre.address}, ${centre.locationSubtitle}
+${centre.directionsNote.isNotEmpty ? '\nDirections: ${centre.directionsNote}' : ''}
+${centre.contactPerson.isNotEmpty ? 'Contact: ${centre.contactPerson}' : ''}
+${phones.isNotEmpty ? 'Phone: $phones' : ''}
+${centre.email.isNotEmpty ? 'Email: ${centre.email}' : ''}
+${scheduleSummary.isNotEmpty ? '\nService Times:\n$scheduleSummary' : ''}
 Heritage of Faith Church
 ''';
-    Share.share(text);
+    Share.share(text.trim());
   }
 
   @override
@@ -114,16 +120,39 @@ Heritage of Faith Church
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${centre.city}, ${centre.state}',
+                    centre.locationSubtitle,
                     style: AppTypography.bodyMedium(color: colors.textSecondary),
                   ),
                 ],
               ),
             ),
 
+            if (centre.latitude != 0 || centre.longitude != 0) ...[
+              const SizedBox(height: AppSpacing.s16),
+              SizedBox(
+                height: 210,
+                width: double.infinity,
+                child: HofLocationMap(
+                  centres: [centre],
+                  selectedCentre: centre,
+                  initialZoom: 15,
+                  onExpand: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => LocationsMapScreen(
+                          centres: [centre],
+                          initialCentre: centre,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+
             const SizedBox(height: AppSpacing.s20),
 
-            // Location & Actions Card
+            // Location, Contacts & Directions Card
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpacing.s16),
@@ -136,7 +165,7 @@ Heritage of Faith Church
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'LOCATION & CONTACT',
+                    'LOCATION, CONTACT & DIRECTIONS',
                     style: AppTypography.labelSmall(
                       color: colors.brand,
                       weight: FontWeight.w700,
@@ -159,20 +188,144 @@ Heritage of Faith Church
                       ),
                     ],
                   ),
-                  if (centre.phone.isNotEmpty) ...[
+                  if (centre.directionsNote.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.s12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.s12),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceAlt,
+                        borderRadius: AppRadii.borderSm,
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'HOW TO FIND THIS PLACE',
+                            style: AppTypography.labelSmall(
+                              color: colors.brand,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            centre.directionsNote,
+                            style: AppTypography.bodyMedium(color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (centre.contactPerson.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.s12),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(LucideIcons.phone, size: 20, color: colors.brand),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(LucideIcons.user, size: 20, color: colors.brand),
+                        ),
                         const SizedBox(width: AppSpacing.s12),
                         Expanded(
                           child: Text(
-                            centre.phone,
-                            style: AppTypography.bodyMedium(color: colors.textPrimary),
+                            centre.contactPerson,
+                            style: AppTypography.bodyMedium(
+                              color: colors.textPrimary,
+                              weight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
+                    ),
+                  ],
+                  for (final phone in centre.allPhones) ...[
+                    const SizedBox(height: AppSpacing.s8),
+                    Material(
+                      color: colors.surfaceAlt,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.borderSm,
+                        side: BorderSide(color: colors.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _callPhone(context, phone),
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpacing.minTouchTarget,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s12,
+                            vertical: AppSpacing.s8,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.phone, size: 18, color: colors.brand),
+                              const SizedBox(width: AppSpacing.s12),
+                              Expanded(
+                                child: Text(
+                                  phone,
+                                  style: AppTypography.bodyMedium(
+                                    color: colors.textPrimary,
+                                    weight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Call',
+                                style: AppTypography.labelLarge(color: colors.brand),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (centre.email.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.s8),
+                    Material(
+                      color: colors.surfaceAlt,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.borderSm,
+                        side: BorderSide(color: colors.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          ExternalLinkSheet.show(
+                            context,
+                            url: 'mailto:${centre.email}',
+                            destinationName: centre.email,
+                          );
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpacing.minTouchTarget,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s12,
+                            vertical: AppSpacing.s8,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.mail, size: 18, color: colors.brand),
+                              const SizedBox(width: AppSpacing.s12),
+                              Expanded(
+                                child: Text(
+                                  centre.email,
+                                  style: AppTypography.bodyMedium(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Email',
+                                style: AppTypography.labelLarge(color: colors.brand),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.s16),
@@ -201,10 +354,10 @@ Heritage of Faith Church
                           ),
                           icon: Icon(LucideIcons.phoneCall, size: 18, color: colors.brand),
                           label: Text(
-                            'Call Centre',
+                            'Call Office',
                             style: AppTypography.labelLarge(color: colors.brand),
                           ),
-                          onPressed: () => _callCentre(context),
+                          onPressed: () => _callPhone(context, centre.phone),
                         ),
                     ],
                   ),
@@ -227,7 +380,9 @@ Heritage of Faith Church
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'WEEKLY SERVICE TIMES',
+                    centre.type == CentreType.noteworthyPlace
+                        ? 'PROGRAMME & VENUE NOTES'
+                        : 'WEEKLY SERVICE TIMES',
                     style: AppTypography.labelSmall(
                       color: colors.brand,
                       weight: FontWeight.w700,
@@ -236,7 +391,11 @@ Heritage of Faith Church
                   const SizedBox(height: AppSpacing.s12),
                   if (centre.serviceSchedules.isEmpty)
                     Text(
-                      'Service schedules will be announced soon.',
+                      centre.type == CentreType.noteworthyPlace
+                          ? 'Used for Heritage of Faith special events, training, accommodation, or ministry logistics. Contact the desk above before visiting.'
+                          : (centre.phone.isNotEmpty
+                              ? 'Call ${centre.phone} for this centre’s latest weekly meeting schedule.'
+                              : 'Service schedules are announced on hofng.org and HOF Telegram.'),
                       style: AppTypography.bodyMedium(color: colors.textSecondary),
                     )
                   else

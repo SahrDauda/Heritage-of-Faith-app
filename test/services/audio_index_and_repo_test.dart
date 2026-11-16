@@ -240,7 +240,7 @@ void main() {
       expect(items.first.title, 'Spirit of Sonship — Part 1');
     });
 
-    test('Prioritizes direct-audio manifest sermons newest-first ahead of unhosted RSS items', () async {
+    test('Always ranks newest playable sermon first across YouTube RSS and audio_index.json, skips upcoming placeholders, and persists offline', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final storage = LocalStorage(prefs);
@@ -249,8 +249,13 @@ void main() {
 <feed>
   <entry>
     <yt:videoId>upcomingLive</yt:videoId>
-    <title>HOFCHURCHGLOBAL | Upcoming Broadcast</title>
+    <title>HOFCHURCHGLOBAL | DAY 16 EVENING - 40 DOT | 16TH NOVEMBER 2026</title>
     <published>2026-11-16T08:00:00+00:00</published>
+  </entry>
+  <entry>
+    <yt:videoId>latestSermon</yt:videoId>
+    <title>HOFCHURCHGLOBAL | DAY 15 - 40 DOT | 15TH NOVEMBER 2026 | REV PETER ALABI</title>
+    <published>2026-11-15T11:57:28+00:00</published>
   </entry>
 </feed>
 ''';
@@ -269,15 +274,15 @@ void main() {
             'date': '2026-10-05',
           },
           {
-            'youtube_id': 'olderYtId01',
-            'title': 'Walking in Wisdom',
+            'youtube_id': 'dx6_JIgRVnQ',
+            'title': 'The Lordship of the Word In The Things of The Spirit — Part 1',
             'speaker': 'Rev. Peter Alabi',
-            'audio_url': 'audio/wisdom_32k.m4a',
-            'data_saver_url': 'audio/wisdom_32k.m4a',
-            'standard_bytes': 14000000,
-            'high_bytes': 14000000,
-            'duration_seconds': 3600,
-            'date': '2026-09-20',
+            'audio_url': 'audio/dx6_JIgRVnQ_32k.m4a',
+            'data_saver_url': 'audio/dx6_JIgRVnQ_32k.m4a',
+            'standard_bytes': 9144001,
+            'high_bytes': 9144001,
+            'duration_seconds': 2146,
+            'date': '2026-03-21',
           },
         ],
       });
@@ -285,6 +290,12 @@ void main() {
       final client = _StubDioClient((uri) async {
         if (uri.contains('audio_index.json')) return manifest;
         if (uri.contains('feeds/videos.xml')) return channelRss;
+        if (uri.contains('watch?v=upcomingLive')) {
+          return '"playabilityStatus":{"status":"LIVE_STREAM_OFFLINE","isUpcoming":true}';
+        }
+        if (uri.contains('watch?v=latestSermon')) {
+          return '"playabilityStatus":{"status":"OK"}';
+        }
         return '';
       });
 
@@ -295,18 +306,33 @@ void main() {
       );
 
       final messages = await repo.getMessages();
-      expect(messages.first.title, 'Relying on the Name of Jesus');
-      expect(messages.first.hasDirectAudio, isTrue);
-      expect(messages[1].title, 'Walking in Wisdom');
-      expect(messages[1].hasDirectAudio, isTrue);
+      expect(
+        messages.first.title,
+        'DAY 15 - 40 DOT | 15TH NOVEMBER 2026 | REV PETER ALABI',
+      );
+      expect(messages.first.youtubeVideoId, 'latestSermon');
 
       final latest = await repo.getLatestMessage();
-      expect(latest.title, 'Relying on the Name of Jesus');
-      expect(latest.youtubeVideoId, isEmpty);
+      expect(latest.youtubeVideoId, 'latestSermon');
 
+      // Ensure March 2026 fallback sermon carries its real historical date, never "today - 7 days".
+      final marchMsg = messages.firstWhere((m) => m.youtubeVideoId == 'dx6_JIgRVnQ');
+      expect(marchMsg.date.year, 2026);
+      expect(marchMsg.date.month, 3);
+      expect(marchMsg.date.day, 21);
+
+      // Upcoming scheduled broadcast stays behind playable sermons.
       final upcomingIdx = messages.indexWhere((m) => m.youtubeVideoId == 'upcomingLive');
-      expect(upcomingIdx, greaterThanOrEqualTo(2));
-      expect(messages[upcomingIdx].hasDirectAudio, isFalse);
+      expect(upcomingIdx, greaterThan(0));
+
+      // Offline second repo rehydrates cached RSS + audio_index.json from LocalStorage cleanly.
+      final offlineRepo = YouTubeMessagesRepository(
+        client: _StubDioClient((_) async => throw Exception('Offline')),
+        storage: storage,
+        audioIndexUrl: 'https://cdn.hofng.org/audio_index.json',
+      );
+      final offlineLatest = await offlineRepo.getLatestMessage();
+      expect(offlineLatest.youtubeVideoId, 'latestSermon');
     });
   });
 

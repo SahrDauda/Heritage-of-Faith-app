@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../api/dio_client.dart';
 import '../storage/local_storage.dart';
@@ -13,6 +14,11 @@ class YouTubeMessagesRepository implements MessagesRepository {
   late final AudioIndexService audioIndexService;
   List<Message> _cachedMessages = [];
   final Map<String, List<Message>> _cachedSeriesMessages = {};
+  DateTime? _lastChannelFetchAt;
+  bool _diskCacheHydrated = false;
+  final Set<String> _upcomingVideoIds = {};
+  final Set<String> _playableCheckedIds = {};
+  static const Duration _channelCacheTtl = Duration(minutes: 5);
 
   static const String hofMixlrAudioStreamUrl = 'https://listen.mixlr.com/8ab52fbebd925e2c2e98f8aa6d66028b';
   static const String hofMixlrChannelUrl = 'https://hofchurchglobal.mixlr.com';
@@ -713,34 +719,114 @@ class YouTubeMessagesRepository implements MessagesRepository {
     return raw.toString();
   }
 
+  void _hydrateCachedMessagesIfNeeded() {
+    if (_diskCacheHydrated) return;
+    _diskCacheHydrated = true;
+    final raw = storage?.getCachedMessagesJson();
+    if (raw == null || raw.trim().isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final hydrated = decoded
+            .whereType<Map>()
+            .map((m) => Message.fromJson(Map<String, dynamic>.from(m)))
+            .where((m) => m.id.isNotEmpty && m.title.isNotEmpty)
+            .toList();
+        if (hydrated.isNotEmpty && _cachedMessages.isEmpty) {
+          _cachedMessages = hydrated;
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _persistCachedMessages(List<Message> messages) {
+    if (storage == null || messages.isEmpty) return;
+    try {
+      storage!.setCachedMessagesJson(
+        jsonEncode(messages.map((m) => m.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  /// Checks whether the newest YouTube RSS candidate videos are scheduled
+  /// upcoming placeholders (`isUpcoming: true` / `LIVE_STREAM_OFFLINE`) so
+  /// they don't displace the latest completed sermon before broadcast starts.
+  Future<void> _detectUpcomingStreams(
+    List<Message> candidates, {
+    bool forceRecheck = false,
+  }) async {
+    final toCheck = candidates
+        .where(
+          (m) =>
+              m.youtubeVideoId.isNotEmpty &&
+              !m.hasDirectAudio &&
+              (forceRecheck || !_playableCheckedIds.contains(m.youtubeVideoId)),
+        )
+        .take(3)
+        .toList();
+    if (toCheck.isEmpty) return;
+
+    await Future.wait(
+      toCheck.map((m) async {
+        final vid = m.youtubeVideoId;
+        try {
+          final raw = await client.get(
+            'https://www.youtube.com/watch?v=$vid',
+            options: Options(
+              responseType: ResponseType.plain,
+              headers: {'Accept': '*/*'},
+            ),
+          );
+          final body = _responseAsText(raw);
+          _playableCheckedIds.add(vid);
+          if (body.isEmpty) return;
+          final isUpcoming = body.contains('"isUpcoming":true') ||
+              body.contains('"status":"LIVE_STREAM_OFFLINE"');
+          if (isUpcoming) {
+            _upcomingVideoIds.add(vid);
+          } else {
+            _upcomingVideoIds.remove(vid);
+          }
+        } catch (_) {
+          // Offline or timeout: keep assumed playable.
+        }
+      }),
+    );
+  }
+
+  /// Refreshes channel RSS and audio manifest caches on pull-to-refresh.
+  Future<List<Message>> refreshMessages() => _fetchMessages(forceRefresh: true);
+
   @override
   Future<Message> getLatestMessage() async {
     final messages = await getMessages();
     if (messages.isNotEmpty) {
       return messages.firstWhere(
-        (m) => m.hasDirectAudio,
+        (m) => !_upcomingVideoIds.contains(m.youtubeVideoId),
         orElse: () => messages.first,
       );
     }
     await audioIndexService.ensureLoaded();
     return audioIndexService.applyToMessage(
       Message(
-        id: 'yt_1Jy5IFFSwqY',
-        title: 'DAY 11 EVENING — 40 DOT',
+        id: 'yt_AfTKL4u7JzU',
+        title: 'DAY 12 EVENING — 40 DOT',
         speaker: 'Rev. Peter Alabi',
-        date: DateTime.now().subtract(const Duration(days: 1)),
+        date: DateTime(2026, 11, 12),
         seriesId: 'series_40_dot',
-        partNumber: 11,
-        scriptureRef: 'Ephesians 1 / Romans 8',
+        partNumber: 12,
+        scriptureRef: 'Romans 8',
         scriptureTranslation: 'NKJV',
         duration: const Duration(minutes: 75),
-        youtubeVideoId: '1Jy5IFFSwqY',
+        youtubeVideoId: 'AfTKL4u7JzU',
         audioUrl: '',
         standardAudioSizeBytes: 0,
         highAudioSizeBytes: 0,
-        thumbnailUrl: 'https://i2.ytimg.com/vi/1Jy5IFFSwqY/hqdefault.jpg',
-        description: '40 Days of Transformation: intensive prayer and revelatory apostolic teaching with Rev. Peter Alabi.',
+        thumbnailUrl: 'https://i2.ytimg.com/vi/AfTKL4u7JzU/hqdefault.jpg',
+        description:
+            '40 Days of Transformation: intensive prayer and revelatory apostolic teaching with Rev. Peter Alabi.',
       ),
+      preferManifestDate: true,
     );
   }
 
@@ -829,8 +915,10 @@ class YouTubeMessagesRepository implements MessagesRepository {
           if (parsed.isNotEmpty) {
             // Sort ascending by part number so Part 1 is ALWAYS first!
             parsed.sort((a, b) => a.partNumber.compareTo(b.partNumber));
-            _cachedSeriesMessages[seriesId] = parsed;
-            return audioIndexService.applyToMessages(parsed);
+            final hydratedSeries =
+                audioIndexService.applyToMessages(parsed, preferManifestDate: true);
+            _cachedSeriesMessages[seriesId] = hydratedSeries;
+            return hydratedSeries;
           }
         }
       } catch (_) {}
@@ -855,9 +943,12 @@ class YouTubeMessagesRepository implements MessagesRepository {
       } catch (_) {}
     }
 
-    final fallback = _getFallbackSeriesMessages(seriesId);
+    final fallback = audioIndexService.applyToMessages(
+      _getFallbackSeriesMessages(seriesId),
+      preferManifestDate: true,
+    );
     _cachedSeriesMessages[seriesId] = fallback;
-    return audioIndexService.applyToMessages(fallback);
+    return fallback;
   }
 
   List<Message> _mergeCatalogWithFallback(List<Message> primary) {
@@ -871,10 +962,15 @@ class YouTubeMessagesRepository implements MessagesRepository {
       }
     }
 
-    for (final m in primary) {
+    final hydratedPrimary = audioIndexService.applyToMessages(primary);
+    for (final m in hydratedPrimary) {
       addUnique(m);
     }
-    for (final m in _getAllFallbackMessages()) {
+    final hydratedFallback = audioIndexService.applyToMessages(
+      _getAllFallbackMessages(),
+      preferManifestDate: true,
+    );
+    for (final m in hydratedFallback) {
       addUnique(m);
     }
     for (final m in audioIndexService.extraCatalogMessages(merged)) {
@@ -882,10 +978,21 @@ class YouTubeMessagesRepository implements MessagesRepository {
     }
 
     final hydrated = audioIndexService.applyToMessages(merged);
-    final withDirectAudio = hydrated.where((m) => m.hasDirectAudio).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    final youtubeOnly = hydrated.where((m) => !m.hasDirectAudio).toList();
-    return [...withDirectAudio, ...youtubeOnly];
+    hydrated.sort((a, b) {
+      final aUpcoming = _upcomingVideoIds.contains(a.youtubeVideoId);
+      final bUpcoming = _upcomingVideoIds.contains(b.youtubeVideoId);
+      if (aUpcoming != bUpcoming) {
+        return aUpcoming ? 1 : -1;
+      }
+      final sameDay = a.date.year == b.date.year &&
+          a.date.month == b.date.month &&
+          a.date.day == b.date.day;
+      if (sameDay && a.hasDirectAudio != b.hasDirectAudio) {
+        return a.hasDirectAudio ? -1 : 1;
+      }
+      return b.date.compareTo(a.date);
+    });
+    return hydrated;
   }
 
   @override
@@ -894,13 +1001,32 @@ class YouTubeMessagesRepository implements MessagesRepository {
     String? seriesId,
     int? year,
     String? speaker,
+  }) =>
+      _fetchMessages(
+        category: category,
+        seriesId: seriesId,
+        year: year,
+        speaker: speaker,
+      );
+
+  Future<List<Message>> _fetchMessages({
+    String? category,
+    String? seriesId,
+    int? year,
+    String? speaker,
+    bool forceRefresh = false,
   }) async {
     if (seriesId != null && category == null && year == null && speaker == null) {
       return getMessagesForSeries(seriesId);
     }
 
-    await audioIndexService.ensureLoaded();
-    if (_cachedMessages.isNotEmpty) {
+    await audioIndexService.ensureLoaded(forceRefresh: forceRefresh);
+    _hydrateCachedMessagesIfNeeded();
+
+    final isStale = _lastChannelFetchAt == null ||
+        DateTime.now().difference(_lastChannelFetchAt!) >= _channelCacheTtl;
+
+    if (!forceRefresh && !isStale && _cachedMessages.isNotEmpty) {
       final merged = _mergeCatalogWithFallback(_cachedMessages);
       return _filter(merged, category, seriesId, year, speaker);
     }
@@ -917,15 +1043,30 @@ class YouTubeMessagesRepository implements MessagesRepository {
       if (xmlStr.isNotEmpty) {
         final messages = _parseYouTubeRss(xmlStr);
         if (messages.isNotEmpty) {
-          _cachedMessages = messages;
-          final merged = _mergeCatalogWithFallback(messages);
+          final sortedRss = List<Message>.from(messages)
+            ..sort((a, b) => b.date.compareTo(a.date));
+          await _detectUpcomingStreams(sortedRss, forceRecheck: forceRefresh);
+          _cachedMessages = sortedRss;
+          _lastChannelFetchAt = DateTime.now();
+          final cacheable = sortedRss
+              .where((m) => !_upcomingVideoIds.contains(m.youtubeVideoId))
+              .toList();
+          _persistCachedMessages(cacheable.isNotEmpty ? cacheable : sortedRss);
+          final merged = _mergeCatalogWithFallback(sortedRss);
           return _filter(merged, category, seriesId, year, speaker);
         }
       }
     } catch (_) {}
 
-    final merged = _mergeCatalogWithFallback(const []);
+    final merged = _mergeCatalogWithFallback(_cachedMessages);
     return _filter(merged, category, seriesId, year, speaker);
+  }
+
+  DateTime _fallbackDateForSeriesItem(Series series, int index) {
+    if (series.id == 'series_40_dot' || series.id == 'series_PLdqEAf5FSWQw') {
+      return DateTime(2026, 11, 1).add(Duration(days: index));
+    }
+    return DateTime(series.year, 1, 1).add(Duration(days: index * 7));
   }
 
   List<Message> _getFallbackSeriesMessages(String seriesId) {
@@ -974,7 +1115,7 @@ class YouTubeMessagesRepository implements MessagesRepository {
             id: 'yt_$vidId',
             title: title,
             speaker: v['speaker'] ?? (title.toUpperCase().contains('FUNLOLA ALABI') ? 'Pastor Funlola Alabi' : 'Rev. Peter Alabi'),
-            date: DateTime.now().subtract(Duration(days: (activeVids.length - i) * 7)),
+            date: _fallbackDateForSeriesItem(series, i),
             seriesId: seriesId,
             partNumber: parsedPart,
             scriptureRef: v['scripture'] ?? _extractScripture(title),
@@ -1000,7 +1141,7 @@ class YouTubeMessagesRepository implements MessagesRepository {
         id: '${series.id}_part_${i + 1}',
         title: '${series.title} — Part ${i + 1}',
         speaker: 'Rev. Peter Alabi',
-        date: DateTime.now().subtract(Duration(days: (count - i) * 7)),
+        date: _fallbackDateForSeriesItem(series, i),
         seriesId: series.id,
         partNumber: i + 1,
         scriptureRef: _extractScripture(series.title),

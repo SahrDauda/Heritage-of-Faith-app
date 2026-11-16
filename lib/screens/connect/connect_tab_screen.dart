@@ -11,10 +11,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../widgets/common/hof_location_map.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
+import '../../widgets/dialogs/help_lines_sheet.dart';
 import 'centre_detail_screen.dart';
 import 'event_detail_screen.dart';
+import 'locations_map_screen.dart';
 import 'testimony_form_screen.dart';
 
 enum ConnectSegment {
@@ -52,6 +55,12 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
 
   CentreType? _selectedTypeFilter;
   bool _isLoading = true;
+  bool _showCentresMap = false;
+  Centre? _selectedMapCentre;
+  double _mapLat = 6.555;
+  double _mapLon = 3.36;
+  int _mapZoom = 11;
+  int _mapFocusTick = 0;
 
   @override
   void initState() {
@@ -75,6 +84,7 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
         setState(() {
           _allCentres = centres;
           _filteredCentres = centres;
+          _selectedMapCentre = centres.firstOrNull;
           _events = events;
           _campMeetingEvent = hcm;
           _isLoading = false;
@@ -92,11 +102,7 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
     final query = _searchController.text.trim().toLowerCase();
     setState(() {
       _filteredCentres = _allCentres.where((c) {
-        final matchesQuery = query.isEmpty ||
-            c.name.toLowerCase().contains(query) ||
-            c.city.toLowerCase().contains(query) ||
-            c.state.toLowerCase().contains(query) ||
-            c.address.toLowerCase().contains(query);
+        final matchesQuery = c.matchesSearch(query);
 
         final matchesType =
             _selectedTypeFilter == null || c.type == _selectedTypeFilter;
@@ -133,12 +139,16 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
                     children: [
                       Text(
                         'Connect',
-                        style: AppTypography.titleLarge(color: colors.textPrimary),
+                        style: AppTypography.titleLarge(
+                          color: colors.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Faith Factories, Events & Testimonies',
-                        style: AppTypography.bodyMedium(color: colors.textSecondary),
+                        style: AppTypography.bodyMedium(
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -242,29 +252,69 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
-                controller: _searchController,
-                onChanged: (_) => _applyCentreFilters(),
-                decoration: InputDecoration(
-                  hintText: 'Search city, state or centre...',
-                  prefixIcon: Icon(LucideIcons.search, size: 18, color: colors.textMuted),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(LucideIcons.x, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            _applyCentreFilters();
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: colors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: AppRadii.borderMd,
-                    borderSide: BorderSide(color: colors.border),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (_) => _applyCentreFilters(),
+                      decoration: InputDecoration(
+                        hintText: 'Search city, country, contact or HOF place...',
+                        prefixIcon: Icon(LucideIcons.search, size: 18, color: colors.textMuted),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(LucideIcons.x, size: 18),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _applyCentreFilters();
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: colors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadii.borderMd,
+                          borderSide: BorderSide(color: colors.border),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+                  const SizedBox(width: AppSpacing.s8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _showCentresMap
+                          ? colors.brandTint
+                          : colors.surface,
+                      side: BorderSide(
+                        color: _showCentresMap ? colors.brand : colors.border,
+                      ),
+                      minimumSize: const Size(82, AppSpacing.minTouchTarget),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s12,
+                      ),
+                    ),
+                    icon: Icon(
+                      _showCentresMap ? LucideIcons.list : LucideIcons.map,
+                      size: 16,
+                      color: colors.brand,
+                    ),
+                    label: Text(
+                      _showCentresMap ? 'List' : 'Map',
+                      style: AppTypography.labelLarge(color: colors.brand),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _showCentresMap = !_showCentresMap;
+                        if (_showCentresMap &&
+                            _selectedMapCentre == null &&
+                            _filteredCentres.isNotEmpty) {
+                          _selectedMapCentre = _filteredCentres.first;
+                        }
+                      });
+                    },
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.s12),
               SingleChildScrollView(
@@ -273,18 +323,28 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
                   children: [
                     _buildFilterChip('All Centres', null, colors),
                     const SizedBox(width: 8),
-                    _buildFilterChip('Mega Factories', CentreType.megaFactory, colors),
+                    _buildFilterChip('Mega Factory', CentreType.megaFactory, colors),
                     const SizedBox(width: 8),
                     _buildFilterChip('Faith Factories', CentreType.faithFactory, colors),
+                    const SizedBox(width: 8),
+                    _buildFilterChip('House Churches', CentreType.houseChurch, colors),
+                    const SizedBox(width: 8),
+                    _buildFilterChip('HOF Places', CentreType.noteworthyPlace, colors),
                   ],
                 ),
               ),
+              if (_searchController.text.trim().isEmpty &&
+                  (_selectedTypeFilter == null ||
+                      _selectedTypeFilter == CentreType.megaFactory)) ...[
+                const SizedBox(height: AppSpacing.s12),
+                _buildHelpLinesStrip(colors),
+              ],
             ],
           ),
         ),
       ),
 
-      // Centres List
+      // Centres Map or List
       if (_filteredCentres.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -296,6 +356,10 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
               ),
             ),
           ),
+        )
+      else if (_showCentresMap)
+        SliverToBoxAdapter(
+          child: _buildCentresMapSection(colors),
         )
       else
         SliverPadding(
@@ -314,6 +378,92 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
           ),
         ),
     ];
+  }
+
+  Widget _buildCentresMapSection(HOFColors colors) {
+    final activePin = (_selectedMapCentre != null &&
+            _filteredCentres.any((c) => c.id == _selectedMapCentre!.id))
+        ? _selectedMapCentre!
+        : _filteredCentres.first;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s16,
+        0,
+        AppSpacing.s16,
+        AppSpacing.s40,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final r in HofLocationMap.regionPresets)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.s8),
+                    child: ActionChip(
+                      backgroundColor: colors.surface,
+                      side: BorderSide(color: colors.border),
+                      label: Text(
+                        r.label,
+                        style: AppTypography.labelSmall(
+                          color: colors.brand,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _mapLat = r.latitude;
+                          _mapLon = r.longitude;
+                          _mapZoom = r.zoom;
+                          _mapFocusTick++;
+                        });
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          SizedBox(
+            height: 280,
+            width: double.infinity,
+            child: HofLocationMap(
+              centres: _filteredCentres,
+              selectedCentre: activePin,
+              initialLatitude: _mapLat,
+              initialLongitude: _mapLon,
+              initialZoom: _mapZoom,
+              recenterOnSelection: false,
+              focusTick: _mapFocusTick,
+              onSelectCentre: (c) {
+                setState(() {
+                  _selectedMapCentre = c;
+                  _mapLat = c.latitude;
+                  _mapLon = c.longitude;
+                  if (_mapZoom < 11) _mapZoom = 13;
+                  _mapFocusTick++;
+                });
+              },
+              onExpand: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LocationsMapScreen(
+                      centres: _filteredCentres,
+                      initialCentre: activePin,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          _buildCentreCard(activePin, colors),
+        ],
+      ),
+    );
   }
 
   Widget _buildFilterChip(String label, CentreType? type, HOFColors colors) {
@@ -338,134 +488,273 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
     );
   }
 
-  Widget _buildCentreCard(Centre centre, HOFColors colors) {
-    final schedulePreview = centre.serviceSchedules.isNotEmpty
-        ? centre.serviceSchedules.map((s) => '${s.dayOfWeek} ${s.timeText}').join(' • ')
-        : 'Schedules announced soon';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
+  Widget _buildHelpLinesStrip(HOFColors colors) {
+    return Material(
+      color: colors.brandTint,
+      shape: RoundedRectangleBorder(
         borderRadius: AppRadii.borderMd,
-        border: Border.all(color: colors.border),
+        side: BorderSide(color: colors.brand.withValues(alpha: 0.25)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => CentreDetailScreen(centre: centre),
+      child: InkWell(
+        onTap: () => HelpLinesSheet.show(context),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s12,
+            vertical: AppSpacing.s12,
+          ),
+          child: Row(
+            children: [
+              Icon(LucideIcons.phoneCall, size: 18, color: colors.brand),
+              const SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'HOF Pastoral Help-Lines & HQ Contacts',
+                      style: AppTypography.titleSmall(color: colors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Rev. Peter & Pastor Funlola Alabi Office • +234 903 333 8714 & 4 help-lines',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
               ),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.s16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            centre.name,
-                            style: AppTypography.titleSmall(color: colors.textPrimary),
+              const SizedBox(width: AppSpacing.s8),
+              Text(
+                'Call',
+                style: AppTypography.labelLarge(color: colors.brand),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCentreCard(Centre centre, HOFColors colors) {
+    final schedulePreview = centre.serviceSchedules.isNotEmpty
+        ? centre.serviceSchedules
+            .map((s) => '${s.dayOfWeek} ${s.timeText}')
+            .join(' • ')
+        : (centre.type == CentreType.noteworthyPlace
+            ? 'Special HOF venue & camp logistics'
+            : 'Call local desk for service times');
+
+    final extraPhoneCount = centre.additionalPhones.length;
+    final contactSummary = centre.phone.isNotEmpty
+        ? (extraPhoneCount > 0
+            ? '${centre.phone} (+$extraPhoneCount help-lines)'
+            : centre.phone)
+        : (centre.email.isNotEmpty ? centre.email : centre.contactPerson);
+
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.borderMd,
+        side: BorderSide(color: colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CentreDetailScreen(centre: centre),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          centre.name,
+                          style: AppTypography.titleSmall(
+                            color: colors.textPrimary,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${centre.city}, ${centre.state}',
-                            style: AppTypography.caption(color: colors.textSecondary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          centre.locationSubtitle,
+                          style: AppTypography.caption(
+                            color: colors.textSecondary,
                           ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: centre.type == CentreType.megaFactory ? colors.brandTint : colors.surfaceAlt,
-                        borderRadius: AppRadii.borderSm,
-                      ),
-                      child: Text(
-                        centre.type == CentreType.megaFactory ? 'MEGA FACTORY' : 'FACTORY',
-                        style: AppTypography.caption(
-                          color: centre.type == CentreType.megaFactory ? colors.brand : colors.textSecondary,
-                          weight: FontWeight.w700,
                         ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: centre.type == CentreType.megaFactory
+                          ? colors.brandTint
+                          : colors.surfaceAlt,
+                      borderRadius: AppRadii.borderSm,
+                    ),
+                    child: Text(
+                      centre.shortTypeLabel,
+                      style: AppTypography.caption(
+                        color: centre.type == CentreType.megaFactory
+                            ? colors.brand
+                            : colors.textSecondary,
+                        weight: FontWeight.w700,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.s12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(LucideIcons.mapPin, size: 16, color: colors.brand),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        centre.address,
-                        style: AppTypography.bodyMedium(color: colors.textPrimary),
-                      ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.s12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(LucideIcons.mapPin, size: 16, color: colors.brand),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      centre.address,
+                      style: AppTypography.bodyMedium(color: colors.textPrimary),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(LucideIcons.clock, size: 16, color: colors.brand),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        schedulePreview,
-                        style: AppTypography.caption(color: colors.textSecondary),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.s16),
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: colors.border),
-                        minimumSize: const Size(100, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      icon: const Icon(LucideIcons.navigation, size: 14),
-                      label: Text('Directions', style: AppTypography.labelSmall(color: colors.brand)),
-                      onPressed: () {
-                        final query = Uri.encodeComponent('${centre.name}, ${centre.address}, ${centre.city}, Nigeria');
-                        ExternalLinkSheet.show(context, url: 'https://www.google.com/maps/search/?api=1&query=$query');
-                      },
-                    ),
-                    if (centre.phone.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: colors.border),
-                          minimumSize: const Size(80, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        icon: const Icon(LucideIcons.phone, size: 14),
-                        label: Text('Call', style: AppTypography.labelSmall(color: colors.brand)),
-                        onPressed: () {
-                          ExternalLinkSheet.show(context, url: 'tel:${centre.phone.replaceAll(' ', '')}');
-                        },
-                      ),
-                    ],
-                    const Spacer(),
-                    Icon(LucideIcons.chevronRight, size: 18, color: colors.textMuted),
-                  ],
+                  ),
+                ],
+              ),
+              if (centre.directionsNote.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(left: 24),
+                  child: Text(
+                    centre.directionsNote,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption(color: colors.textMuted),
+                  ),
                 ),
               ],
-            ),
+              if (contactSummary.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 24),
+                  child: Text(
+                    contactSummary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption(
+                      color: colors.textPrimary,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(LucideIcons.clock, size: 16, color: colors.brand),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      schedulePreview,
+                      style: AppTypography.caption(color: colors.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.s12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: colors.border),
+                            minimumSize: const Size(
+                              88,
+                              AppSpacing.minTouchTarget,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                          ),
+                          icon: const Icon(LucideIcons.navigation, size: 14),
+                          label: Text(
+                            'Directions',
+                            style: AppTypography.labelSmall(
+                              color: colors.brand,
+                            ),
+                          ),
+                          onPressed: () {
+                            ExternalLinkSheet.show(
+                              context,
+                              url: centre.googleMapsDirectionsUrl,
+                              destinationName: '${centre.name} on Maps',
+                            );
+                          },
+                        ),
+                        if (centre.phone.isNotEmpty)
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: colors.border),
+                              minimumSize: const Size(
+                                80,
+                                AppSpacing.minTouchTarget,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            icon: const Icon(LucideIcons.phone, size: 14),
+                            label: Text(
+                              'Call',
+                              style: AppTypography.labelSmall(
+                                color: colors.brand,
+                              ),
+                            ),
+                            onPressed: () {
+                              if (centre.allPhones.length > 1) {
+                                HelpLinesSheet.show(context);
+                              } else {
+                                ExternalLinkSheet.show(
+                                  context,
+                                  url:
+                                      'tel:${centre.phone.replaceAll(' ', '')}',
+                                  destinationName: centre.name,
+                                );
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: colors.textMuted,
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

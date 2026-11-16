@@ -276,8 +276,9 @@ class AudioIndexService {
     return null;
   }
 
-  /// Enriches a single [Message] with matching direct audio URLs and byte sizes.
-  Message applyToMessage(Message message) {
+  /// Enriches a single [Message] with matching direct audio URLs, byte sizes,
+  /// and optionally updates fallback dates with authoritative manifest dates.
+  Message applyToMessage(Message message, {bool preferManifestDate = false}) {
     final entry = findForMessage(message);
     if (entry == null) return message;
 
@@ -298,8 +299,12 @@ class AudioIndexService {
                 message.duration == const Duration(minutes: 60)))
         ? Duration(seconds: entry.durationSeconds)
         : message.duration;
+    final mergedDate = (preferManifestDate && entry.date != null)
+        ? entry.date!
+        : message.date;
 
     return message.copyWith(
+      date: mergedDate,
       audioUrl: mergedAudioUrl,
       dataSaverAudioUrl: mergedSaverUrl,
       standardAudioSizeBytes: mergedStandardBytes,
@@ -309,10 +314,15 @@ class AudioIndexService {
   }
 
   /// Enriches every [Message] in [messages] uniformly.
-  List<Message> applyToMessages(List<Message> messages) {
+  List<Message> applyToMessages(
+    List<Message> messages, {
+    bool preferManifestDate = false,
+  }) {
     _hydrateFromStorageIfNeeded();
     if (_allEntries.isEmpty) return messages;
-    return messages.map(applyToMessage).toList();
+    return messages
+        .map((m) => applyToMessage(m, preferManifestDate: preferManifestDate))
+        .toList();
   }
 
   /// Converts manifest entries that are not yet in [existingMessages] into

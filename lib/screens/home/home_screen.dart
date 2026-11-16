@@ -21,6 +21,7 @@ import '../../core/services/repositories/mock/mock_repositories.dart';
 import '../../core/services/repositories/posts_repository.dart';
 import '../../core/services/repositories/remote_announcements_repository.dart';
 import '../../core/services/repositories/testimony_repository.dart';
+import '../../core/services/repositories/youtube_messages_repository.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
@@ -53,6 +54,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onNavigateToMessages;
   final VoidCallback? onNavigateToRead;
   final VoidCallback? onNavigateToConnect;
+  final VoidCallback? onRefreshNotifications;
   final bool isTabActive;
 
   const HomeScreen({
@@ -68,6 +70,7 @@ class HomeScreen extends StatefulWidget {
     this.onNavigateToMessages,
     this.onNavigateToRead,
     this.onNavigateToConnect,
+    this.onRefreshNotifications,
     this.isTabActive = true,
   });
 
@@ -504,7 +507,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ? repo.refreshAnnouncements()
               : repo.getActiveAnnouncements();
 
-      final latestMsg = await widget.messagesRepository.getLatestMessage();
+      final msgRepo = widget.messagesRepository;
+      if (forceRefresh && msgRepo is YouTubeMessagesRepository) {
+        await msgRepo.refreshMessages();
+      }
+
+      final latestMsg = await msgRepo.getLatestMessage();
       final series = await widget.messagesRepository.getRecentSeries();
       final post = await widget.postsRepository.getLatestPost();
       final announcements = await announcementsFuture;
@@ -594,7 +602,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       body: RefreshIndicator(
-        onRefresh: () => _loadHomeData(forceRefresh: true),
+        onRefresh: () async {
+          await _loadHomeData(forceRefresh: true);
+          widget.onRefreshNotifications?.call();
+        },
         color: colors.brand,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

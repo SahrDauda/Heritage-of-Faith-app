@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
+import '../../core/services/notifications/hof_notification_service.dart';
 import '../../core/services/repositories/announcements_repository.dart';
 import '../../core/services/repositories/books_repository.dart';
 import '../../core/services/repositories/centres_repository.dart';
@@ -36,6 +37,7 @@ class SplashScreen extends StatefulWidget {
   final EventsRepository? eventsRepository;
   final TestimonyRepository? testimonyRepository;
   final LocalStorage? storage;
+  final HofNotificationService? notificationService;
   final void Function(ThemeMode)? onThemeModeChanged;
   final bool forceOnboarding;
 
@@ -53,6 +55,7 @@ class SplashScreen extends StatefulWidget {
     this.eventsRepository,
     this.testimonyRepository,
     this.storage,
+    this.notificationService,
     this.onThemeModeChanged,
     this.forceOnboarding = false,
   });
@@ -139,6 +142,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           eventsRepository: widget.eventsRepository,
           testimonyRepository: widget.testimonyRepository,
           onThemeModeChanged: widget.onThemeModeChanged,
+          notificationService: widget.notificationService,
           preloadedVideoController: _preloadedVideoController,
         );
       } else {
@@ -156,6 +160,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           testimonyRepository: widget.testimonyRepository,
           storage: widget.storage,
           onThemeModeChanged: widget.onThemeModeChanged,
+          notificationService: widget.notificationService,
         );
       }
 

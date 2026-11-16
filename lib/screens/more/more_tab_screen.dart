@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/constants/external_links.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
@@ -12,7 +11,7 @@ import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../widgets/common/hof_logo.dart';
-import '../../widgets/dialogs/external_link_sheet.dart';
+import '../../widgets/dialogs/help_lines_sheet.dart';
 import '../first_run/welcome_screen.dart';
 import 'about_church_screen.dart';
 import 'downloads_screen.dart';
@@ -236,14 +235,10 @@ class _MoreTabScreenState extends State<MoreTabScreen> {
             colors,
             icon: LucideIcons.phoneCall,
             iconColor: colors.success,
-            title: 'Pastoral Care & Prayer Hotline',
-            subtitle: 'Reach a pastor for prayer or guidance (+234 803 000 0000)',
+            title: 'Pastoral Care & Prayer Help-Lines',
+            subtitle: 'Reach a pastor or HOF office (+234 903 333 8714 & 4 lines)',
             onTap: () {
-              ExternalLinkSheet.show(
-                context,
-                url: ExternalLinks.supportPhone,
-                destinationName: 'HOF Pastoral Care Line',
-              );
+              HelpLinesSheet.show(context);
             },
           ),
           const SizedBox(height: AppSpacing.s20),

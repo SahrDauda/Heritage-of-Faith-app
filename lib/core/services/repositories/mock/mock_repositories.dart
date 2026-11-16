@@ -149,11 +149,7 @@ class MockCentresRepository implements CentresRepository {
     await Future.delayed(const Duration(milliseconds: 150));
     if (query.trim().isEmpty) return MockDataSeed.centresList;
     final lower = query.toLowerCase();
-    return MockDataSeed.centresList.where((c) {
-      return c.name.toLowerCase().contains(lower) ||
-          c.city.toLowerCase().contains(lower) ||
-          c.address.toLowerCase().contains(lower);
-    }).toList();
+    return MockDataSeed.centresList.where((c) => c.matchesSearch(lower)).toList();
   }
 }
 

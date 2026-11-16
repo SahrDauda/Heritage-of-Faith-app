@@ -3,6 +3,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
+import '../../core/services/notifications/device_notification_bridge.dart';
+import '../../core/services/notifications/hof_notification_service.dart';
 import '../../core/services/repositories/announcements_repository.dart';
 import '../../core/services/repositories/books_repository.dart';
 import '../../core/services/repositories/centres_repository.dart';
@@ -19,6 +21,7 @@ import '../../core/theme/app_typography.dart';
 import 'listening_preference_screen.dart';
 
 class NotificationExplainerScreen extends StatelessWidget {
+  final HofNotificationService? notificationService;
   final LocalStorage? storage;
   final ConnectivityService connectivityService;
   final PlayerController playerController;
@@ -48,6 +51,7 @@ class NotificationExplainerScreen extends StatelessWidget {
     this.centresRepository,
     this.eventsRepository,
     this.testimonyRepository,
+    this.notificationService,
     this.onThemeModeChanged,
     this.isReplay = false,
   });
@@ -68,6 +72,7 @@ class NotificationExplainerScreen extends StatelessWidget {
           centresRepository: centresRepository,
           eventsRepository: eventsRepository,
           testimonyRepository: testimonyRepository,
+          notificationService: notificationService,
           onThemeModeChanged: onThemeModeChanged,
           isReplay: isReplay,
         ),
@@ -137,11 +142,19 @@ class NotificationExplainerScreen extends StatelessWidget {
                     Column(
                       children: [
                         ElevatedButton(
-                          onPressed: () {
-                            storage?.setNotifyLiveServices(true);
-                            storage?.setNotifyNewMessages(true);
-                            storage?.setNotifyCampMeeting(true);
-                            _navigateNext(context);
+                          onPressed: () async {
+                            await storage?.setNotifyLiveServices(true);
+                            await storage?.setNotifyNewMessages(true);
+                            await storage?.setNotifyCampMeeting(true);
+                            await storage?.setNotificationPermissionAsked(true);
+                            if (notificationService != null) {
+                              await notificationService!.requestPermissionAndSync();
+                            } else {
+                              await DeviceNotificationBridge().requestPermission();
+                            }
+                            if (context.mounted) {
+                              _navigateNext(context);
+                            }
                           },
                           child: Text(
                             'Turn On Reminders',

@@ -72,6 +72,27 @@ class Post {
     return text.replaceAll(RegExp(r'<[^>]*>'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
+  factory Post.fromJson(Map<String, dynamic> json) {
+    final dateStr = json['date'] as String?;
+    return Post(
+      id: json['id']?.toString() ?? '',
+      title: json['title'] as String? ?? '',
+      slug: json['slug'] as String? ?? '',
+      excerpt: json['excerpt'] as String? ?? '',
+      contentHtml: json['contentHtml'] as String? ?? '',
+      date: dateStr != null
+          ? (DateTime.tryParse(dateStr) ?? DateTime.now())
+          : DateTime.now(),
+      author: json['author'] as String? ?? 'Heritage of Faith Editorial',
+      readingTimeMinutes: json['readingTimeMinutes'] as int? ?? 4,
+      featuredImageUrl: json['featuredImageUrl'] as String? ?? '',
+      categories: (json['categories'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const ['Faith & Doctrine'],
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

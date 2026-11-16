@@ -1,22 +1,57 @@
+import 'dart:convert';
 import '../api/dio_client.dart';
+import '../storage/local_storage.dart';
 import '../../models/post.dart';
 import 'mock/mock_data_seed.dart';
 import 'posts_repository.dart';
 
 class WordPressPostsRepository implements PostsRepository {
   final DioClient client;
+  final LocalStorage? storage;
   final String hofUrl;
   final String paaUrl;
   List<Post> _cachedPosts = [];
+  bool _cacheHydrated = false;
 
   WordPressPostsRepository({
     DioClient? client,
+    this.storage,
     this.hofUrl = 'https://hofng.org/wp-json/wp/v2',
     this.paaUrl = 'https://peterayoalabi.org/wp-json/wp/v2',
   }) : client = client ?? DioClient();
 
+  void _hydrateFromStorageIfNeeded() {
+    if (_cacheHydrated) return;
+    _cacheHydrated = true;
+    final raw = storage?.getCachedPostsJson();
+    if (raw == null || raw.trim().isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final restored = decoded
+            .whereType<Map>()
+            .map((e) => Post.fromJson(Map<String, dynamic>.from(e)))
+            .where((p) => p.title.isNotEmpty)
+            .toList();
+        if (restored.isNotEmpty && _cachedPosts.isEmpty) {
+          _cachedPosts = restored;
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _persistPosts(List<Post> posts) {
+    if (storage == null || posts.isEmpty) return;
+    try {
+      storage!.setCachedPostsJson(
+        jsonEncode(posts.map((p) => p.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
   @override
   Future<Post> getLatestPost() async {
+    _hydrateFromStorageIfNeeded();
     try {
       final response = await client.get(
         '$hofUrl/posts',
@@ -28,19 +63,22 @@ class WordPressPostsRepository implements PostsRepository {
 
       if (response is List && response.isNotEmpty) {
         final post = Post.fromWordPressJson(response.first as Map<String, dynamic>);
+        if (_cachedPosts.isEmpty) {
+          _cachedPosts = [post];
+          _persistPosts(_cachedPosts);
+        }
         return post;
       }
-    } catch (_) {
-      // Fallback to cache or seed
-      if (_cachedPosts.isNotEmpty) {
-        return _cachedPosts.first;
-      }
+    } catch (_) {}
+    if (_cachedPosts.isNotEmpty) {
+      return _cachedPosts.first;
     }
     return MockDataSeed.blogPosts.first;
   }
 
   @override
   Future<List<Post>> getPosts({int page = 1, int perPage = 10, String? category}) async {
+    _hydrateFromStorageIfNeeded();
     try {
       if (page == 1) {
         // Fetch featured 40 DOT articles from hofng.org AND articles from peterayoalabi.org
@@ -77,6 +115,7 @@ class WordPressPostsRepository implements PostsRepository {
             }
           }
           _cachedPosts = deduped;
+          _persistPosts(deduped);
           return deduped;
         }
       } else {
@@ -90,10 +129,9 @@ class WordPressPostsRepository implements PostsRepository {
           return more;
         }
       }
-    } catch (_) {
-      if (_cachedPosts.isNotEmpty) {
-        return _cachedPosts;
-      }
+    } catch (_) {}
+    if (_cachedPosts.isNotEmpty) {
+      return _cachedPosts;
     }
     return MockDataSeed.blogPosts;
   }
