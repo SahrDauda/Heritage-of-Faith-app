@@ -80,6 +80,7 @@ class HofNotificationService extends ChangeNotifier {
     _initialized = true;
 
     _hydrateHistory();
+    await _sanitizeLegacyFalseLiveAlertsIfNeeded();
     _permissionStatus = await bridge.getPermissionStatus();
     bridge.setTapHandler((payload) => _tapRouter?.call(payload));
 
@@ -97,6 +98,20 @@ class HofNotificationService extends ChangeNotifier {
         (_) => checkForUpdates(),
       );
     }
+  }
+
+  /// Clears any false-positive pre-fix `liveNow` entries once on upgrade.
+  Future<void> _sanitizeLegacyFalseLiveAlertsIfNeeded() async {
+    final store = storage;
+    if (store == null || store.hasNotifLiveFixV2Applied()) return;
+    final hadFalseLive =
+        _notifications.any((n) => n.type == AppNotificationType.liveNow);
+    if (hadFalseLive) {
+      _notifications.removeWhere((n) => n.type == AppNotificationType.liveNow);
+      _persistHistory();
+    }
+    await store.clearLastLiveAlertKey();
+    await store.setNotifLiveFixV2Applied(true);
   }
 
   void _hydrateHistory() {
@@ -294,7 +309,7 @@ class HofNotificationService extends ChangeNotifier {
     DateTime nowUtc,
   ) async {
     final recorded = (storage?.getRecordedReminderIds() ?? const []).toSet();
-    final cutoff = nowUtc.subtract(const Duration(hours: 3));
+    final cutoff = nowUtc.subtract(const Duration(minutes: 45));
     bool addedAny = false;
 
     for (final rem in reminders) {
@@ -541,6 +556,47 @@ class HofNotificationService extends ChangeNotifier {
       _persistHistory();
       if (!_disposed) notifyListeners();
     }
+  }
+
+  void removeNotification(String notificationId) {
+    final before = _notifications.length;
+    _notifications.removeWhere((n) => n.id == notificationId);
+    if (_activeBanner?.id == notificationId) {
+      _bannerTimer?.cancel();
+      _activeBanner = null;
+    }
+    if (_notifications.length != before) {
+      _persistHistory();
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void clearAllNotifications() {
+    if (_notifications.isEmpty && _activeBanner == null) return;
+    _notifications.clear();
+    _bannerTimer?.cancel();
+    _activeBanner = null;
+    _persistHistory();
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Summarizes active notification categories and OS alert status for settings UI.
+  static String formatPreferencesSummary(
+    LocalStorage? storage, {
+    HofNotificationService? service,
+  }) {
+    final enabled = <String>[
+      if (storage?.getNotifyLiveServices() ?? true) 'Live Services',
+      if (storage?.getNotifyNewMessages() ?? true) 'Messages',
+      if (storage?.getNotifyCampMeeting() ?? true) '40 DOT & Events',
+      if (storage?.getNotifyBlogPosts() ?? false) 'Blog',
+    ];
+    final categoriesText =
+        enabled.isEmpty ? 'All alerts paused' : enabled.join(', ');
+    if (service == null) return categoriesText;
+    final phoneStatus =
+        service.osPermissionGranted ? 'Phone on' : 'Phone off';
+    return '$phoneStatus • $categoriesText';
   }
 
   @override

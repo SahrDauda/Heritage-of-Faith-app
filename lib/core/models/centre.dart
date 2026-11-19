@@ -98,14 +98,47 @@ class Centre {
     return parts.join(', ');
   }
 
-  /// Google Maps URL that resolves cleanly across every country (never appends ", Nigeria" globally).
-  String get googleMapsDirectionsUrl {
+  /// Turn-by-turn Google Maps directions URL for this venue across every country.
+  String get googleMapsDirectionsUrl => googleMapsDirectionsFrom();
+
+  /// Builds a Google Maps turn-by-turn route URL with an optional starting coordinate.
+  String googleMapsDirectionsFrom({
+    double? originLat,
+    double? originLon,
+    String travelMode = 'driving',
+  }) {
     final q = (mapsQuery != null && mapsQuery!.trim().isNotEmpty)
         ? mapsQuery!.trim()
         : [name, address, city, state, country]
             .where((p) => p.trim().isNotEmpty)
             .join(', ');
-    return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}';
+    final params = <String>[
+      'api=1',
+      if (originLat != null && originLon != null) 'origin=$originLat,$originLon',
+      'destination=${Uri.encodeComponent(q)}',
+      'travelmode=$travelMode',
+    ];
+    return 'https://www.google.com/maps/dir/?${params.join('&')}';
+  }
+
+  /// Turn-by-turn Apple Maps directions URL for this venue.
+  String appleMapsDirectionsUrl({
+    double? originLat,
+    double? originLon,
+    String travelMode = 'driving',
+  }) {
+    final dest = (latitude != 0 || longitude != 0)
+        ? '$latitude,$longitude'
+        : [name, address, city, state, country]
+            .where((p) => p.trim().isNotEmpty)
+            .join(', ');
+    final dirflg = travelMode == 'walking' ? 'w' : 'd';
+    final params = <String>[
+      if (originLat != null && originLon != null) 'saddr=$originLat,$originLon',
+      'daddr=${Uri.encodeComponent(dest)}',
+      'dirflg=$dirflg',
+    ];
+    return 'https://maps.apple.com/?${params.join('&')}';
   }
 
   bool matchesSearch(String lowerQuery) {

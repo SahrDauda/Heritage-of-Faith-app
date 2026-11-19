@@ -19,6 +19,9 @@ class InCardMediaPlayer extends StatefulWidget {
   final bool showLiveDot;
   final bool isAudioMode;
   final bool isPlaying;
+  final bool isBuffering;
+  final String? errorMessage;
+  final bool expandToFill;
   final bool isMuted;
   final double playbackRate;
   final Duration position;
@@ -43,6 +46,9 @@ class InCardMediaPlayer extends StatefulWidget {
     this.showLiveDot = false,
     required this.isAudioMode,
     required this.isPlaying,
+    this.isBuffering = false,
+    this.errorMessage,
+    this.expandToFill = false,
     required this.isMuted,
     required this.playbackRate,
     required this.position,
@@ -149,58 +155,114 @@ class _InCardMediaPlayerState extends State<InCardMediaPlayer> {
     final maxSec = widget.duration.inSeconds > 0 ? widget.duration.inSeconds.toDouble() : 1926.0;
     final curSec = (_dragSeconds ?? widget.position.inSeconds.toDouble()).clamp(0.0, maxSec);
     final displayedPosition = Duration(seconds: curSec.round());
-    final hudVisible = _showHud || !widget.isPlaying || widget.isAudioMode || _dragSeconds != null;
+    final hudVisible = _showHud ||
+        !widget.isPlaying ||
+        widget.isAudioMode ||
+        widget.isBuffering ||
+        widget.errorMessage != null ||
+        _dragSeconds != null;
     final badgeText = widget.isAudioMode ? widget.audioBadgeLabel : widget.videoBadgeLabel;
 
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // 1. Underlying Video Stage (kept alive so Audio <-> Video switch is instant)
-          if (widget.youtubePlayerWidget != null)
-            widget.youtubePlayerWidget!
-          else if (widget.youtubeController != null)
-            YoutubePlayer(
-              controller: widget.youtubeController!,
-              showVideoProgressIndicator: false,
-            )
-          else
-            Container(
-              color: colors.brandDark,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(LucideIcons.tv, color: Colors.white, size: 34),
-                    const SizedBox(height: 6),
-                    Text(
-                      widget.fallbackLabel,
-                      style: AppTypography.labelSmall(
-                        color: Colors.white,
-                        weight: FontWeight.w700,
-                      ),
+    final stage = Stack(
+      fit: StackFit.expand,
+      children: [
+        // 1. Underlying Video Stage (unmounted in Audio Mode so WebView never steals audio focus)
+        if (!widget.isAudioMode && widget.youtubePlayerWidget != null)
+          widget.youtubePlayerWidget!
+        else if (!widget.isAudioMode && widget.youtubeController != null)
+          YoutubePlayer(
+            controller: widget.youtubeController!,
+            showVideoProgressIndicator: false,
+          )
+        else
+          Container(
+            color: colors.brandDark,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(LucideIcons.tv, color: Colors.white, size: 34),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.fallbackLabel,
+                    style: AppTypography.labelSmall(
+                      color: Colors.white,
+                      weight: FontWeight.w700,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
+          ),
 
-          // 2. Audio Artwork Stage (covers video surface without layout jumps or center text collisions)
-          if (widget.isAudioMode)
-            Container(
-              color: AppColors.darkBg,
-              child: widget.thumbnailUrl.isNotEmpty
-                  ? Opacity(
-                      opacity: 0.28,
-                      child: Image.network(
-                        widget.thumbnailUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        // 2. Audio Artwork Stage (covers video surface without layout jumps or center text collisions)
+        if (widget.isAudioMode)
+          Container(
+            color: AppColors.darkBg,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (widget.thumbnailUrl.isNotEmpty)
+                  Opacity(
+                    opacity: 0.28,
+                    child: Image.network(
+                      widget.thumbnailUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                if (widget.errorMessage != null &&
+                    widget.errorMessage!.isNotEmpty)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 48,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
-                    )
-                  : const SizedBox.shrink(),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkBg.withValues(alpha: 0.9),
+                        borderRadius: AppRadii.borderSm,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        widget.errorMessage!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption(color: Colors.white),
+                      ),
+                    ),
+                  )
+                else if (widget.isBuffering)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 48,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.darkBg.withValues(alpha: 0.8),
+                          borderRadius: AppRadii.borderSm,
+                        ),
+                        child: Text(
+                          'Loading audio...',
+                          style: AppTypography.caption(color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
+          ),
 
           // 3. Full-surface opaque tap shield over WebView so single tap reliably toggles HUD
           GestureDetector(
@@ -431,16 +493,26 @@ class _InCardMediaPlayerState extends State<InCardMediaPlayer> {
                   ),
                   if (widget.onFullscreen != null)
                     IconButton(
-                      tooltip: 'Full Screen',
+                      tooltip: widget.expandToFill ? 'Exit Full Screen' : 'Full Screen',
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      icon: const Icon(LucideIcons.maximize, color: Colors.white, size: 18),
+                      icon: Icon(
+                        widget.expandToFill ? LucideIcons.minimize : LucideIcons.maximize,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                       onPressed: widget.onFullscreen,
                     ),
                 ],
               ),
             ),
         ],
-      ),
+      );
+    if (widget.expandToFill) {
+      return SizedBox.expand(child: stage);
+    }
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: stage,
     );
   }
 }

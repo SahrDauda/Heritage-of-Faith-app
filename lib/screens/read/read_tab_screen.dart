@@ -3,8 +3,11 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/constants/external_links.dart';
 import '../../core/models/book.dart';
+import '../../core/models/devotional.dart';
 import '../../core/models/post.dart';
+import '../../core/services/repositories/announcements_repository.dart';
 import '../../core/services/repositories/books_repository.dart';
+import '../../core/services/repositories/devotionals_repository.dart';
 import '../../core/services/repositories/posts_repository.dart';
 import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
@@ -13,22 +16,30 @@ import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../widgets/common/shimmer_loading.dart';
+import '../../widgets/devotionals/devotionals_archive_content.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
 import 'article_reader_screen.dart';
 import 'book_detail_screen.dart';
+import 'devotional_reader_screen.dart';
 
-enum ReadSegment { articles, books }
+enum ReadSegment { devotionals, articles, books }
 
 class ReadTabScreen extends StatefulWidget {
   final PostsRepository postsRepository;
   final BooksRepository booksRepository;
+  final AnnouncementsRepository? announcementsRepository;
+  final DevotionalsRepository? devotionalsRepository;
   final LocalStorage? storage;
+  final ReadSegment initialSegment;
 
   const ReadTabScreen({
     super.key,
     required this.postsRepository,
     required this.booksRepository,
+    this.announcementsRepository,
+    this.devotionalsRepository,
     this.storage,
+    this.initialSegment = ReadSegment.devotionals,
   });
 
   @override
@@ -36,7 +47,10 @@ class ReadTabScreen extends StatefulWidget {
 }
 
 class _ReadTabScreenState extends State<ReadTabScreen> {
-  ReadSegment _currentSegment = ReadSegment.articles;
+  late ReadSegment _currentSegment;
+  late final DevotionalsRepository _devotionalsRepository;
+  List<Devotional> _devotionals = [];
+  DevotionalFilter _devotionalFilter = DevotionalFilter.all;
   List<Post> _posts = [];
   List<Book> _books = [];
   bool _isLoading = true;
@@ -50,6 +64,11 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
   @override
   void initState() {
     super.initState();
+    _currentSegment = widget.initialSegment;
+    _devotionalsRepository = widget.devotionalsRepository ??
+        DevotionalsRepository(
+          announcementsRepository: widget.announcementsRepository,
+        );
     _loadData();
   }
 
@@ -61,12 +80,16 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
 
   Future<void> _loadData() async {
     try {
-      final posts = await widget.postsRepository.getPosts();
-      final books = await widget.booksRepository.getBooks();
+      final results = await Future.wait([
+        _devotionalsRepository.getDevotionals(),
+        widget.postsRepository.getPosts(),
+        widget.booksRepository.getBooks(),
+      ]);
       if (mounted) {
         setState(() {
-          _posts = posts;
-          _books = books;
+          _devotionals = results[0] as List<Devotional>;
+          _posts = results[1] as List<Post>;
+          _books = results[2] as List<Book>;
           _isLoading = false;
         });
       }
@@ -202,12 +225,12 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Apostolic articles and books to ground you in sound doctrine.',
+                              'Daily devotionals, apostolic articles, and books to ground you in sound doctrine.',
                               style: AppTypography.bodyMedium(color: colors.textSecondary),
                             ),
                             const SizedBox(height: AppSpacing.s16),
 
-                            // Segmented Button (Articles / Books)
+                            // Segmented Button (Devotionals / Articles / Books)
                             Container(
                               height: 44,
                               decoration: BoxDecoration(
@@ -220,9 +243,15 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                                 children: [
                                   Expanded(
                                     child: _buildSegmentButton(
+                                      segment: ReadSegment.devotionals,
+                                      label: 'Devotionals',
+                                      colors: colors,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _buildSegmentButton(
                                       segment: ReadSegment.articles,
                                       label: 'Articles',
-                                      icon: LucideIcons.fileText,
                                       colors: colors,
                                     ),
                                   ),
@@ -230,7 +259,6 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                                     child: _buildSegmentButton(
                                       segment: ReadSegment.books,
                                       label: 'Books',
-                                      icon: LucideIcons.book,
                                       colors: colors,
                                     ),
                                   ),
@@ -245,9 +273,11 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                               onChanged: (val) => setState(() => _searchQuery = val),
                               style: AppTypography.bodyMedium(color: colors.textPrimary),
                               decoration: InputDecoration(
-                                hintText: _currentSegment == ReadSegment.articles
-                                    ? 'Search articles by title or keyword...'
-                                    : 'Search books by title or author...',
+                                hintText: _currentSegment == ReadSegment.devotionals
+                                    ? 'Search devotionals by title or scripture...'
+                                    : _currentSegment == ReadSegment.articles
+                                        ? 'Search articles by title or keyword...'
+                                        : 'Search books by title or author...',
                                 prefixIcon: Icon(LucideIcons.search, size: 18, color: colors.textMuted),
                                 suffixIcon: _searchQuery.isNotEmpty
                                     ? IconButton(
@@ -295,8 +325,31 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
                         ),
                       ),
                     ] else ...[
-                      // Content Area (Articles or Books)
-                      if (_currentSegment == ReadSegment.articles)
+                      // Content Area (Devotionals, Articles, or Books)
+                      if (_currentSegment == ReadSegment.devotionals)
+                        ...DevotionalsArchiveSlivers.build(
+                          context,
+                          allDevotionals: _devotionals,
+                          filter: _devotionalFilter,
+                          onFilterChanged: (next) =>
+                              setState(() => _devotionalFilter = next),
+                          searchQuery: _searchQuery,
+                          onOpenDevotional: (devotional) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => DevotionalReaderScreen(
+                                  devotional: devotional,
+                                  archive: _devotionals,
+                                  devotionalsRepository: _devotionalsRepository,
+                                  storage: widget.storage,
+                                  openedFromArchive: true,
+                                ),
+                              ),
+                            );
+                          },
+                          colors: colors,
+                        )
+                      else if (_currentSegment == ReadSegment.articles)
                         ..._buildArticlesSlivers(context, colors)
                       else
                         ..._buildBooksSlivers(context, colors),
@@ -317,7 +370,6 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
   Widget _buildSegmentButton({
     required ReadSegment segment,
     required String label,
-    required IconData icon,
     required HOFColors colors,
   }) {
     final isSelected = _currentSegment == segment;
@@ -333,27 +385,17 @@ class _ReadTabScreenState extends State<ReadTabScreen> {
             borderRadius: AppRadii.borderSm,
           ),
           alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: AppTypography.labelMedium(
                 color: isSelected ? colors.brand : colors.textSecondary,
+                weight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelMedium(
-                    color: isSelected ? colors.brand : colors.textSecondary,
-                    weight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

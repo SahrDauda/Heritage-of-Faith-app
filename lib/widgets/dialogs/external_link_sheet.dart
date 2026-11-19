@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/phone_dialer.dart';
 
 class ExternalLinkSheet extends StatelessWidget {
   final String url;
@@ -22,6 +23,9 @@ class ExternalLinkSheet extends StatelessWidget {
     required String url,
     String? destinationName,
   }) {
+    if (url.trim().toLowerCase().startsWith('tel:')) {
+      return PhoneDialer.call(context, url).then((_) {});
+    }
     return showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,

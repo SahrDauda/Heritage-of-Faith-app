@@ -95,8 +95,18 @@ class PersistentMiniPlayer extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            message.speaker,
-                            style: AppTypography.caption(color: colors.textSecondary),
+                            playerController.playbackErrorMessage != null
+                                ? 'Audio unavailable — tap for options'
+                                : (playerController.isBuffering
+                                    ? 'Loading audio...'
+                                    : message.speaker),
+                            style: AppTypography.caption(
+                              color: playerController.playbackErrorMessage != null
+                                  ? colors.error
+                                  : (playerController.isBuffering
+                                      ? colors.brand
+                                      : colors.textSecondary),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

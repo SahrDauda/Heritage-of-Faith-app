@@ -34,17 +34,23 @@ class RealLiveRepository implements LiveRepository {
           : null;
 
       // Extract title if available from current broadcast
-      String streamTitle = 'Sunday Celebration Service';
-      if (mixlrData['current_broadcast'] != null && mixlrData['current_broadcast']['title'] != null) {
-        streamTitle = mixlrData['current_broadcast']['title'] as String;
+      String? mixlrTitle;
+      if (mixlrData['current_broadcast'] != null &&
+          mixlrData['current_broadcast']['title'] != null) {
+        final raw = (mixlrData['current_broadcast']['title'] as String).trim();
+        if (raw.isNotEmpty) {
+          mixlrTitle = raw;
+        }
       }
+      String streamTitle = mixlrTitle ?? 'Sunday Celebration Service';
 
       String? audioStreamUrl;
       if (activeBroadcastId != null) {
         audioStreamUrl = 'https://listen.mixlr.com/$activeBroadcastId';
       }
 
-      // 2. Verify YouTube channel /live broadcast page and extract the active video ID if live
+      // 2. Verify YouTube channel /live broadcast page is genuinely on-air right now.
+      // Reject scheduled upcoming streams (`"isUpcoming":true`) and offline pages.
       String? youtubeVideoId;
       bool isYoutubeLive = false;
       try {
@@ -57,8 +63,11 @@ class RealLiveRepository implements LiveRepository {
         );
         if (ytLiveRes is String) {
           final isOffline = ytLiveRes.contains('LIVE_STREAM_OFFLINE');
-          final hasLiveMarker = ytLiveRes.contains('"status":"LIVE"');
-          isYoutubeLive = hasLiveMarker && !isOffline;
+          final isUpcoming = ytLiveRes.contains('"isUpcoming":true');
+          final hasLiveNow = ytLiveRes.contains('"isLiveNow":true') ||
+              (ytLiveRes.contains('"isLive":true') &&
+                  !ytLiveRes.contains('"isLive":false'));
+          isYoutubeLive = hasLiveNow && !isOffline && !isUpcoming;
 
           if (isYoutubeLive) {
             final canonicalMatch = RegExp(
@@ -73,15 +82,20 @@ class RealLiveRepository implements LiveRepository {
               r'<meta[^>]+name="title"[^>]+content="([^"]+)"',
             ).firstMatch(ytLiveRes);
             final candidate = metaTitleMatch?.group(1);
-            if (candidate != null && candidate.trim().isNotEmpty && streamTitle == 'Sunday Celebration Service') {
+            if (candidate != null &&
+                candidate.trim().isNotEmpty &&
+                mixlrTitle == null) {
               streamTitle = _decodeHtmlEntities(candidate);
             }
           }
         }
       } catch (_) {}
 
-      // 3. Fall back to YouTube channel RSS feed when /live did not yield a video ID
-      if (youtubeVideoId == null || youtubeVideoId.isEmpty) {
+      final isActivelyLive = isMixlrLive || isYoutubeLive;
+
+      // 3. When offline, fall back to latest YouTube channel RSS entry for replay info.
+      // Never inject a scheduled RSS title into an active Mixlr audio-only broadcast.
+      if (!isActivelyLive && (youtubeVideoId == null || youtubeVideoId.isEmpty)) {
         try {
           final ytRes = await client.get(
             'https://www.youtube.com/feeds/videos.xml?channel_id=$youtubeChannelId',
@@ -98,7 +112,7 @@ class RealLiveRepository implements LiveRepository {
             final titleMatch = RegExp(r'<title>(.*?)</title>').allMatches(ytRes).toList();
             if (titleMatch.length > 1 && titleMatch[1].group(1) != null) {
               final candidateTitle = _decodeHtmlEntities(titleMatch[1].group(1)!);
-              if (streamTitle == 'Sunday Celebration Service' && candidateTitle.isNotEmpty) {
+              if (mixlrTitle == null && candidateTitle.isNotEmpty) {
                 streamTitle = candidateTitle;
               }
             }
@@ -106,14 +120,15 @@ class RealLiveRepository implements LiveRepository {
         } catch (_) {}
       }
 
-      // Only mark LiveState.liveNow if Mixlr or YouTube is actively on-air broadcasting
-      final isActivelyLive = isMixlrLive || isYoutubeLive;
       if (isActivelyLive) {
+        if (isMixlrLive && !isYoutubeLive && mixlrTitle == null) {
+          streamTitle = 'Heritage of Faith Live Audio';
+        }
         return LiveStatus(
           state: LiveState.liveNow,
           streamTitle: _cleanStreamTitle(streamTitle),
           streamDescription: 'Rev. Peter Alabi • Live Service from HOF Global',
-          youtubeVideoId: youtubeVideoId,
+          youtubeVideoId: isYoutubeLive ? youtubeVideoId : null,
           audioStreamUrl: audioStreamUrl ?? 'https://listen.mixlr.com/8ab52fbebd925e2c2e98f8aa6d66028b',
           scheduledStartTime: DateTime.now(),
         );

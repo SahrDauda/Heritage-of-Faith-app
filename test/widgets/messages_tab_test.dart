@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:hofapp/core/models/message.dart';
 import 'package:hofapp/core/services/audio/player_controller.dart';
 import 'package:hofapp/core/services/download/download_manager.dart';
@@ -166,6 +167,36 @@ void main() {
       expect(find.text('Romans 8:14–17 NKJV'), findsOneWidget);
       expect(find.text('Copy Verse'), findsOneWidget);
       expect(find.text('Share'), findsOneWidget);
+    });
+
+    testWidgets('MessageCard reacts immediately when PlayerController pauses or switches tracks', (tester) async {
+      final messagesRepository = MockMessagesRepository();
+      final playerController = PlayerController();
+      final downloadManager = DownloadManager();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MessagesTabScreen(
+            messagesRepository: messagesRepository,
+            playerController: playerController,
+            downloadManager: downloadManager,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Spirit of Sonship — Part 4'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.pause), findsOneWidget);
+      expect(find.text('Controls'), findsOneWidget);
+
+      await playerController.pause();
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.pause), findsNothing);
+
+      playerController.dispose();
+      downloadManager.dispose();
     });
   });
 }

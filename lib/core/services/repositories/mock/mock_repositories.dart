@@ -80,6 +80,9 @@ class MockMessagesRepository implements MessagesRepository {
           m.scriptureRef.toLowerCase().contains(lower);
     }).toList();
   }
+
+  @override
+  bool isAudioPlayable(Message message) => message.hasAudio;
 }
 
 class MockPostsRepository implements PostsRepository {

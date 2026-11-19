@@ -12,7 +12,7 @@ import 'package:hofapp/core/services/storage/local_storage.dart';
 import 'package:hofapp/core/theme/app_theme.dart';
 import 'package:hofapp/screens/home/home_screen.dart';
 import 'package:hofapp/screens/messages/series_detail_screen.dart';
-import 'package:hofapp/widgets/dialogs/devotional_sheet.dart';
+import 'package:hofapp/screens/read/devotional_reader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _CustomLiveRepository extends MockLiveRepository {
@@ -290,7 +290,7 @@ void main() {
     });
 
     testWidgets(
-      'Dynamic devotional spotlight cycles, opens DevotionalSheet without 320px overflow, and routes to series',
+      'Dynamic devotional spotlight cycles, opens DevotionalReaderScreen without 320px overflow, and routes to series',
       (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -359,7 +359,7 @@ void main() {
         await tester.tap(find.text('Read Devotional'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(DevotionalSheet), findsOneWidget);
+        expect(find.byType(DevotionalReaderScreen), findsOneWidget);
         expect(find.textContaining('Sōzō'), findsOneWidget);
         expect(find.text('PRAYER'), findsOneWidget);
         expect(find.text('Open in Telegram'), findsOneWidget);

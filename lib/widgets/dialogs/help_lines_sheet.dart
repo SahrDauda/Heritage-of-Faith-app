@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/phone_dialer.dart';
 import 'external_link_sheet.dart';
 
 class _HelpContactEntry {
@@ -133,11 +134,16 @@ class HelpLinesSheet extends StatelessWidget {
                         entry: _entries[i],
                         colors: colors,
                         onTap: () {
-                          ExternalLinkSheet.show(
-                            context,
-                            url: _entries[i].actionUrl,
-                            destinationName: _entries[i].label,
-                          );
+                          final entry = _entries[i];
+                          if (entry.isEmail) {
+                            ExternalLinkSheet.show(
+                              context,
+                              url: entry.actionUrl,
+                              destinationName: entry.label,
+                            );
+                          } else {
+                            PhoneDialer.call(context, entry.actionUrl);
+                          }
                         },
                       ),
                     ],

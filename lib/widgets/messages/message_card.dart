@@ -39,15 +39,54 @@ class MessageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return displayMode == MessageDisplayMode.audio
-        ? _buildAudioCard(context)
-        : _buildVideoCard(context);
+    return ListenableBuilder(
+      listenable: playerController,
+      builder: (context, _) {
+        if (displayMode == MessageDisplayMode.audio &&
+            !AudioPlayability.isPlayable(
+              message,
+              repository: messagesRepository,
+              playerController: playerController,
+              downloadManager: downloadManager,
+            )) {
+          return const SizedBox.shrink();
+        }
+        return displayMode == MessageDisplayMode.audio
+            ? _buildAudioCard(context)
+            : _buildVideoCard(context);
+      },
+    );
+  }
+
+  void _openAudioSheet(BuildContext context) {
+    FullAudioPlayerSheet.show(
+      context,
+      playerController: playerController,
+      downloadManager: downloadManager,
+      messagesRepository: messagesRepository,
+      storage: playerController.storage,
+    );
+  }
+
+  void _handleAudioCardTap(BuildContext context) {
+    if (message.hasAudio) {
+      final isCurrent = playerController.currentMessage?.id == message.id;
+      if (isCurrent && playerController.isPlaying) {
+        _openAudioSheet(context);
+      } else {
+        playerController.playMessage(message);
+      }
+    } else if (message.hasVideo) {
+      _openVideoPlayer(context);
+    }
   }
 
   Widget _buildAudioCard(BuildContext context) {
     final colors = context.hofColors;
     final isCurrent = playerController.currentMessage?.id == message.id;
     final isPlaying = isCurrent && playerController.isPlaying;
+    final isBuffering = isCurrent && playerController.isBuffering;
+    final errorMsg = isCurrent ? playerController.playbackErrorMessage : null;
     final dateFormatted = DateFormat('MMM d, yyyy').format(message.date);
 
     return Container(
@@ -64,23 +103,7 @@ class MessageCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: AppRadii.borderMd,
-          onTap: onTap ??
-              () {
-                if (message.hasAudio) {
-                  playerController.playMessage(message);
-                } else if (message.hasVideo) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => VideoPlayerScreen(
-                        message: message,
-                        playerController: playerController,
-                        downloadManager: downloadManager,
-                        messagesRepository: messagesRepository,
-                      ),
-                    ),
-                  );
-                }
-              },
+          onTap: onTap ?? () => _handleAudioCardTap(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.s12),
             child: Column(
@@ -88,18 +111,35 @@ class MessageCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    // Play trigger button (40x40 circle)
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: isCurrent ? AppColors.lightBrand : colors.surfaceAlt,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        isPlaying ? LucideIcons.pause : LucideIcons.play,
-                        size: 18,
-                        color: isCurrent ? AppColors.white : colors.brand,
+                    // Play / Pause trigger button (48dp target, 40dp visual circle)
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        if (!message.hasAudio) {
+                          if (message.hasVideo) _openVideoPlayer(context);
+                          return;
+                        }
+                        if (isCurrent) {
+                          playerController.togglePlayPause();
+                        } else {
+                          playerController.playMessage(message);
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: isCurrent ? AppColors.lightBrand : colors.surfaceAlt,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isPlaying ? LucideIcons.pause : LucideIcons.play,
+                            size: 18,
+                            color: isCurrent ? AppColors.white : colors.brand,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.s12),
@@ -153,9 +193,24 @@ class MessageCard extends StatelessWidget {
                         ),
                       ),
                     Text(
-                      message.durationFormatted,
-                      style: AppTypography.caption(color: colors.textMuted),
+                      isBuffering
+                          ? 'Loading audio...'
+                          : message.durationFormatted,
+                      style: AppTypography.caption(
+                        color: isBuffering ? colors.brand : colors.textMuted,
+                        weight: isBuffering ? FontWeight.w600 : FontWeight.w400,
+                      ),
                     ),
+                    if (isCurrent)
+                      _buildActionPill(
+                        colors: colors,
+                        icon: LucideIcons.slidersHorizontal,
+                        label: 'Controls',
+                        tooltip: 'Open audio player controls',
+                        backgroundColor: colors.surface,
+                        borderColor: colors.brand,
+                        onTap: () => _openAudioSheet(context),
+                      ),
                     if (message.hasVideo)
                       _buildActionPill(
                         colors: colors,
@@ -178,6 +233,15 @@ class MessageCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (errorMsg != null && errorMsg.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.s8),
+                  Text(
+                    errorMsg,
+                    style: AppTypography.caption(color: colors.error),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ],
             ),
           ),
@@ -194,6 +258,7 @@ class MessageCard extends StatelessWidget {
           playerController: playerController,
           downloadManager: downloadManager,
           messagesRepository: messagesRepository,
+          storage: playerController.storage,
         ),
       ),
     );
@@ -362,22 +427,35 @@ class MessageCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        _buildActionPill(
-                          colors: colors,
-                          icon: LucideIcons.headphones,
-                          label: 'Listen',
-                          backgroundColor: colors.surfaceAlt,
-                          borderColor: colors.border,
-                          onTap: () {
-                            playerController.playMessage(message);
-                            FullAudioPlayerSheet.show(
-                              context,
-                              playerController: playerController,
-                              downloadManager: downloadManager,
-                              messagesRepository: messagesRepository,
-                            );
-                          },
-                        ),
+                        if (AudioPlayability.isPlayable(
+                          message,
+                          repository: messagesRepository,
+                          playerController: playerController,
+                          downloadManager: downloadManager,
+                        ))
+                          _buildActionPill(
+                            colors: colors,
+                            icon: LucideIcons.headphones,
+                            label: (playerController.currentMessage?.id ==
+                                        message.id &&
+                                    playerController.isPlaying)
+                                ? 'Listening'
+                                : 'Listen',
+                            backgroundColor: colors.surfaceAlt,
+                            borderColor: (playerController.currentMessage?.id ==
+                                    message.id)
+                                ? colors.brand
+                                : colors.border,
+                            onTap: () {
+                              final isCurrent =
+                                  playerController.currentMessage?.id ==
+                                      message.id;
+                              if (!isCurrent || !playerController.isPlaying) {
+                                playerController.playMessage(message);
+                              }
+                              _openAudioSheet(context);
+                            },
+                          ),
                         _buildActionPill(
                           colors: colors,
                           icon: LucideIcons.playSquare,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/models/download_item.dart';
 import '../../core/models/message.dart';
 import '../../core/models/series.dart';
 import '../../core/services/audio/player_controller.dart';
@@ -12,7 +13,6 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import '../../widgets/messages/message_card.dart';
 import '../../widgets/messages/series_poster_card.dart';
-import '../video/video_player_screen.dart';
 import 'all_series_screen.dart';
 import 'message_filter_sheet.dart';
 import 'series_detail_screen.dart';
@@ -35,6 +35,7 @@ class MessagesTabScreen extends StatefulWidget {
 
 class _MessagesTabScreenState extends State<MessagesTabScreen> {
   MessageDisplayMode _displayMode = MessageDisplayMode.audio;
+  bool _showDownloadedOnly = false;
   final TextEditingController _searchController = TextEditingController();
 
   List<Series> _seriesList = [];
@@ -45,11 +46,37 @@ class _MessagesTabScreenState extends State<MessagesTabScreen> {
   bool _isLoadingMore = false;
   int _displayedCount = 8;
   MessageFilterData _filterData = const MessageFilterData();
+  String _lastCompletedDownloadIds = '';
 
   @override
   void initState() {
     super.initState();
+    _lastCompletedDownloadIds = _completedDownloadsSignature();
+    widget.downloadManager.addListener(_onDownloadsChanged);
     _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant MessagesTabScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.downloadManager != widget.downloadManager) {
+      oldWidget.downloadManager.removeListener(_onDownloadsChanged);
+      _lastCompletedDownloadIds = _completedDownloadsSignature();
+      widget.downloadManager.addListener(_onDownloadsChanged);
+    }
+  }
+
+  String _completedDownloadsSignature() => widget
+      .downloadManager.completedDownloads
+      .map((d) => d.messageId)
+      .join(',');
+
+  void _onDownloadsChanged() {
+    if (!mounted) return;
+    final nextSig = _completedDownloadsSignature();
+    if (nextSig != _lastCompletedDownloadIds) {
+      setState(() => _lastCompletedDownloadIds = nextSig);
+    }
   }
 
   Future<void> _loadData() async {
@@ -103,25 +130,86 @@ class _MessagesTabScreenState extends State<MessagesTabScreen> {
     }
   }
 
-  List<Message> get _filteredMessages {
-    var list = _allMessages;
-    if (_displayMode == MessageDisplayMode.video) {
-      list = list.where((m) => m.hasVideo).toList();
-    }
+  bool get _effectiveDownloadedOnly =>
+      _displayMode == MessageDisplayMode.audio && _showDownloadedOnly;
+
+  bool _isMessageAudioPlayable(Message m) => AudioPlayability.isPlayable(
+        m,
+        repository: widget.messagesRepository,
+        playerController: widget.playerController,
+        downloadManager: widget.downloadManager,
+      );
+
+  Message _messageFromDownloadItem(DownloadItem item) {
+    final fallbackUri =
+        item.audioUrl.isNotEmpty ? item.audioUrl : item.localFilePath;
+    return Message(
+      id: item.messageId,
+      title: item.title,
+      speaker: item.speaker,
+      date: item.completedAt ?? DateTime.now(),
+      seriesId: '',
+      partNumber: 1,
+      scriptureRef: '',
+      scriptureTranslation: 'NKJV',
+      duration: const Duration(minutes: 60),
+      youtubeVideoId: '',
+      audioUrl: fallbackUri,
+      standardAudioSizeBytes: item.totalBytes,
+      highAudioSizeBytes: item.totalBytes,
+      thumbnailUrl: '',
+    );
+  }
+
+  List<Message> get _downloadedAudioMessages {
+    final byId = {for (final m in _allMessages) m.id: m};
+    final completed = List<DownloadItem>.from(
+      widget.downloadManager.completedDownloads,
+    )..sort((a, b) {
+        final da = a.completedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final db = b.completedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return db.compareTo(da);
+      });
+    return completed
+        .map((item) => byId[item.messageId] ?? _messageFromDownloadItem(item))
+        .toList();
+  }
+
+  List<Message> _applyActiveFilters(List<Message> list) {
+    var result = list;
     if (_filterData.seriesId != null) {
-      list = list.where((m) => m.seriesId == _filterData.seriesId).toList();
+      result = result.where((m) => m.seriesId == _filterData.seriesId).toList();
     }
     if (_filterData.year != null) {
-      list = list.where((m) => m.date.year == _filterData.year).toList();
+      result = result.where((m) => m.date.year == _filterData.year).toList();
     }
-    return list;
+    return result;
+  }
+
+  List<Message> get _filteredMessages {
+    if (_displayMode == MessageDisplayMode.video) {
+      return _applyActiveFilters(_allMessages.where((m) => m.hasVideo).toList());
+    }
+    if (_effectiveDownloadedOnly) {
+      return _applyActiveFilters(_downloadedAudioMessages);
+    }
+    return _applyActiveFilters(_allMessages.where(_isMessageAudioPlayable).toList());
   }
 
   List<Message> get _visibleSearchResults {
     if (_displayMode == MessageDisplayMode.video) {
       return _searchResults.where((m) => m.hasVideo).toList();
     }
-    return _searchResults;
+    if (_effectiveDownloadedOnly) {
+      final q = _searchController.text.trim().toLowerCase();
+      return _downloadedAudioMessages.where((m) {
+        if (q.isEmpty) return true;
+        return m.title.toLowerCase().contains(q) ||
+            m.speaker.toLowerCase().contains(q) ||
+            m.scriptureRef.toLowerCase().contains(q);
+      }).toList();
+    }
+    return _searchResults.where(_isMessageAudioPlayable).toList();
   }
 
   List<Message> get _paginatedMessages {
@@ -134,6 +222,7 @@ class _MessagesTabScreenState extends State<MessagesTabScreen> {
 
   @override
   void dispose() {
+    widget.downloadManager.removeListener(_onDownloadsChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -310,22 +399,7 @@ class _MessagesTabScreenState extends State<MessagesTabScreen> {
                                   displayMode: _displayMode,
                                   playerController: widget.playerController,
                                   downloadManager: widget.downloadManager,
-                                  onTap: () {
-                                    if (_displayMode == MessageDisplayMode.audio) {
-                                      widget.playerController.playMessage(msg);
-                                    } else {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => VideoPlayerScreen(
-                                            message: msg,
-                                            playerController: widget.playerController,
-                                            downloadManager: widget.downloadManager,
-                                            messagesRepository: widget.messagesRepository,
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  },
+                                  messagesRepository: widget.messagesRepository,
                                 );
                               },
                               childCount: _visibleSearchResults.length,
@@ -402,71 +476,151 @@ class _MessagesTabScreenState extends State<MessagesTabScreen> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s20, AppSpacing.s16, AppSpacing.s12),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _displayMode == MessageDisplayMode.audio
-                                  ? 'ALL AUDIO MESSAGES'
-                                  : 'ALL VIDEO MESSAGES',
-                              style: AppTypography.labelSmall(color: colors.brand),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: AppSpacing.s8,
+                          runSpacing: AppSpacing.s8,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _displayMode == MessageDisplayMode.audio
+                                        ? 'ALL AUDIO MESSAGES'
+                                        : 'ALL VIDEO MESSAGES',
+                                    style: AppTypography.labelSmall(color: colors.brand),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (!_filterData.isEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colors.brandTint,
+                                      borderRadius: AppRadii.borderSm,
+                                    ),
+                                    child: Text(
+                                      'Filtered',
+                                      style: AppTypography.caption(color: colors.brand, weight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          ),
-                          if (!_filterData.isEmpty) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.brandTint,
-                                borderRadius: AppRadii.borderSm,
+                            if (_displayMode == MessageDisplayMode.audio)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildAudioFilterChip(
+                                    label: 'All',
+                                    selected: !_showDownloadedOnly,
+                                    colors: colors,
+                                    onTap: () => setState(() {
+                                      _showDownloadedOnly = false;
+                                      _displayedCount = 8;
+                                    }),
+                                  ),
+                                  const SizedBox(width: AppSpacing.s8),
+                                  _buildAudioFilterChip(
+                                    label: 'Downloaded',
+                                    selected: _showDownloadedOnly,
+                                    colors: colors,
+                                    onTap: () => setState(() {
+                                      _showDownloadedOnly = true;
+                                      _displayedCount = 8;
+                                    }),
+                                  ),
+                                ],
                               ),
-                              child: Text(
-                                'Filtered',
-                                style: AppTypography.caption(color: colors.brand, weight: FontWeight.w600),
-                              ),
-                            ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
 
-                  SliverPadding(
-                    padding: AppSpacing.screenPadding,
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final message = _paginatedMessages[index];
-                          return MessageCard(
-                            key: ValueKey(message.id),
-                            message: message,
-                            displayMode: _displayMode,
-                            playerController: widget.playerController,
-                            downloadManager: widget.downloadManager,
-                            onTap: () {
-                              if (_displayMode == MessageDisplayMode.audio) {
-                                widget.playerController.playMessage(message);
-                              } else {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => VideoPlayerScreen(
-                                      message: message,
-                                      playerController: widget.playerController,
-                                      downloadManager: widget.downloadManager,
-                                      messagesRepository: widget.messagesRepository,
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          );
-                        },
-                        childCount: _paginatedMessages.length,
+                  if (_paginatedMessages.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s16,
+                          vertical: AppSpacing.s32,
+                        ),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Icon(
+                                _effectiveDownloadedOnly
+                                    ? LucideIcons.download
+                                    : LucideIcons.headphones,
+                                size: 36,
+                                color: colors.textMuted,
+                              ),
+                              const SizedBox(height: AppSpacing.s12),
+                              Text(
+                                _effectiveDownloadedOnly
+                                    ? 'No downloaded audio yet'
+                                    : 'No messages found',
+                                style: AppTypography.titleSmall(color: colors.textPrimary),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: AppSpacing.s4),
+                              Text(
+                                _effectiveDownloadedOnly
+                                    ? 'Download any audio message to listen offline here.'
+                                    : 'Try clearing or adjusting your active filters.',
+                                style: AppTypography.bodyMedium(color: colors.textSecondary),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: AppSpacing.s16),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                                ),
+                                onPressed: () => setState(() {
+                                  if (_effectiveDownloadedOnly && _filterData.isEmpty) {
+                                    _showDownloadedOnly = false;
+                                  } else {
+                                    _filterData = const MessageFilterData();
+                                    _showDownloadedOnly = false;
+                                  }
+                                }),
+                                child: Text(
+                                  _effectiveDownloadedOnly && _filterData.isEmpty
+                                      ? 'Browse All Audio'
+                                      : 'Reset Filters',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: AppSpacing.screenPadding,
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final message = _paginatedMessages[index];
+                            return MessageCard(
+                              key: ValueKey(message.id),
+                              message: message,
+                              displayMode: _displayMode,
+                              playerController: widget.playerController,
+                              downloadManager: widget.downloadManager,
+                              messagesRepository: widget.messagesRepository,
+                            );
+                          },
+                          childCount: _paginatedMessages.length,
+                        ),
                       ),
                     ),
-                  ),
 
                   // Downward Shimmer Loading effect when scrolling for more
                   if (_isLoadingMore)
@@ -495,6 +649,40 @@ class _MessagesTabScreenState extends State<MessagesTabScreen> {
               ],
             ),
         ),
+    );
+  }
+
+  Widget _buildAudioFilterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    required HOFColors colors,
+  }) {
+    return ChoiceChip(
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onTap(),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      selectedColor: colors.brandTint,
+      backgroundColor: colors.surfaceAlt,
+      side: BorderSide(
+        color: selected ? colors.brand : colors.border,
+        width: 1,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+      ),
+      labelStyle: AppTypography.labelSmall(
+        color: selected ? colors.brand : colors.textSecondary,
+        weight: selected ? FontWeight.w600 : FontWeight.w500,
+      ),
     );
   }
 

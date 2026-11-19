@@ -2,11 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
-import '../../core/constants/app_strings.dart';
-import '../../core/constants/external_links.dart';
 import '../../core/models/announcement.dart';
 import '../../core/models/live_status.dart';
 import '../../core/models/message.dart';
@@ -22,26 +18,27 @@ import '../../core/services/repositories/posts_repository.dart';
 import '../../core/services/repositories/remote_announcements_repository.dart';
 import '../../core/services/repositories/testimony_repository.dart';
 import '../../core/services/repositories/youtube_messages_repository.dart';
-import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/theme/app_typography.dart';
-import '../../widgets/common/brand_icon.dart';
-import '../../widgets/common/shimmer_loading.dart';
-import '../../widgets/dialogs/devotional_sheet.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
-import '../../widgets/messages/series_poster_card.dart';
+import '../../widgets/home/home_announcement_card.dart';
+import '../../widgets/home/home_continue_listening_card.dart';
+import '../../widgets/home/home_editorial_post_card.dart';
+import '../../widgets/home/home_greeting_and_shimmer.dart';
+import '../../widgets/home/home_hero_card.dart';
+import '../../widgets/home/home_recent_series_shelf.dart';
+import '../../widgets/player/full_audio_player_sheet.dart';
 import '../../widgets/player/in_card_media_player.dart';
 import '../../widgets/player/youtube_sync_helper.dart';
 import '../connect/testimony_form_screen.dart';
 import '../live/live_service_screen.dart';
 import '../messages/all_series_screen.dart';
-import '../video/video_player_screen.dart';
 import '../messages/message_detail_screen.dart';
 import '../messages/series_detail_screen.dart';
 import '../more/give_screen.dart';
+import '../read/devotional_reader_screen.dart';
+import '../video/video_player_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final MessagesRepository messagesRepository;
@@ -92,7 +89,6 @@ class _HomeScreenState extends State<HomeScreen> {
   YoutubePlayerController? _liveYoutubeController;
   final YoutubePlaybackSync _heroYoutubeSync = YoutubePlaybackSync();
 
-  // In-card unified Video & Audio HUD state (VidMate-style)
   bool _isHeroPlayerActive = false;
   bool _isInCardAudioMode = false;
   bool _isCardPlaying = false;
@@ -102,6 +98,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Duration _cardDuration = const Duration(minutes: 32, seconds: 6);
   bool _ownsSharedAudio = false;
   String? _ownedAudioMessageId;
+  bool _lastSharedBuffering = false;
+  String? _lastSharedError;
 
   @override
   void initState() {
@@ -126,11 +124,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (!_isInCardAudioMode &&
+        _latestMessage != null &&
+        _liveStatus.state != LiveState.liveNow) {
+      final pos = _heroYoutubeSync.currentPosition(
+        _liveYoutubeController,
+        fallback: _cardPosition,
+      );
+      widget.playerController.syncExternalPosition(_latestMessage!.id, pos);
+    }
     widget.playerController.removeListener(_onSharedPlayerChanged);
+    _disposeLiveYoutubeController();
+    super.dispose();
+  }
+
+  void _disposeLiveYoutubeController() {
     _liveYoutubeController?.removeListener(_onLiveVideoTick);
     _liveYoutubeController?.dispose();
+    _liveYoutubeController = null;
     _heroYoutubeSync.reset();
-    super.dispose();
   }
 
   void _pauseHeroVideoOnly() {
@@ -146,15 +158,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final activeId = pc.currentMessage?.id;
 
     if (pc.isPlaying) {
-      if (_ownsSharedAudio && _isInCardAudioMode && activeId == _ownedAudioMessageId) {
+      if (_ownsSharedAudio &&
+          _isInCardAudioMode &&
+          activeId == _ownedAudioMessageId) {
         final nextDur = pc.duration.inSeconds > 0 ? pc.duration : _cardDuration;
         if (!_isCardPlaying ||
+            pc.isBuffering != _lastSharedBuffering ||
+            pc.playbackErrorMessage != _lastSharedError ||
             (pc.position.inSeconds - _cardPosition.inSeconds).abs() >= 1 ||
             nextDur.inSeconds != _cardDuration.inSeconds ||
             pc.isMuted != _isCardMuted ||
             pc.speed != _cardPlaybackRate) {
           setState(() {
             _isCardPlaying = true;
+            _lastSharedBuffering = pc.isBuffering;
+            _lastSharedError = pc.playbackErrorMessage;
             _cardPosition = pc.position;
             _cardDuration = nextDur;
             _isCardMuted = pc.isMuted;
@@ -170,8 +188,17 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() => _isCardPlaying = false);
         }
       }
-    } else if (_ownsSharedAudio && _isInCardAudioMode && activeId == _ownedAudioMessageId && _isCardPlaying) {
-      setState(() => _isCardPlaying = false);
+    } else if (_ownsSharedAudio &&
+        _isInCardAudioMode &&
+        activeId == _ownedAudioMessageId &&
+        (_isCardPlaying ||
+            pc.isBuffering != _lastSharedBuffering ||
+            pc.playbackErrorMessage != _lastSharedError)) {
+      setState(() {
+        _isCardPlaying = false;
+        _lastSharedBuffering = pc.isBuffering;
+        _lastSharedError = pc.playbackErrorMessage;
+      });
     }
   }
 
@@ -180,7 +207,9 @@ class _HomeScreenState extends State<HomeScreen> {
       final vid = _liveStatus.youtubeVideoId ?? '';
       return Message(
         id: 'live_service_${vid.isNotEmpty ? vid : 'mixlr'}',
-        title: _liveStatus.streamTitle.isNotEmpty ? _liveStatus.streamTitle : 'Live Service',
+        title: _liveStatus.streamTitle.isNotEmpty
+            ? _liveStatus.streamTitle
+            : 'Live Service',
         speaker: 'Heritage of Faith Church',
         date: DateTime.now(),
         seriesId: 'live_service',
@@ -192,7 +221,8 @@ class _HomeScreenState extends State<HomeScreen> {
         audioUrl: _liveStatus.audioStreamUrl ?? '',
         standardAudioSizeBytes: 25165824,
         highAudioSizeBytes: 50331648,
-        thumbnailUrl: vid.isNotEmpty ? 'https://i.ytimg.com/vi/$vid/hqdefault.jpg' : '',
+        thumbnailUrl:
+            vid.isNotEmpty ? 'https://i.ytimg.com/vi/$vid/hqdefault.jpg' : '',
         description: _liveStatus.streamDescription,
       );
     }
@@ -204,13 +234,13 @@ class _HomeScreenState extends State<HomeScreen> {
     bool autoPlay = true,
     Duration startAt = Duration.zero,
   }) {
-    final isRunningInTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    final isRunningInTest =
+        !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
     if (isRunningInTest || videoId.isEmpty) return;
 
     final currentId = _liveYoutubeController?.initialVideoId;
     if (_liveYoutubeController == null || currentId != videoId) {
-      _liveYoutubeController?.removeListener(_onLiveVideoTick);
-      _liveYoutubeController?.dispose();
+      _disposeLiveYoutubeController();
       _heroYoutubeSync.queueInitial(
         guardPosition: startAt,
         rate: _cardPlaybackRate,
@@ -254,6 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (audioMode || videoId.isEmpty) {
       _liveYoutubeController?.pause();
+      _disposeLiveYoutubeController();
       final audioMsg = _activeHeroAudioMessage ?? msg;
       _ownsSharedAudio = true;
       _ownedAudioMessageId = audioMsg.id;
@@ -341,17 +372,22 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isInCardAudioMode || _liveYoutubeController == null) {
       final audioMsg = _activeHeroAudioMessage;
       final isLive = _liveStatus.state == LiveState.liveNow;
-      if (_isInCardAudioMode || (!isLive && audioMsg != null && !audioMsg.hasVideo)) {
+      if (_isInCardAudioMode ||
+          (!isLive && audioMsg != null && !audioMsg.hasVideo)) {
         final pc = widget.playerController;
         if (_isCardPlaying && pc.isPlaying) {
           pc.pause();
           setState(() => _isCardPlaying = false);
         } else if (audioMsg != null) {
-          _liveYoutubeController?.pause();
+          _disposeLiveYoutubeController();
           _ownsSharedAudio = true;
           _ownedAudioMessageId = audioMsg.id;
           setState(() => _isCardPlaying = true);
-          pc.playMessage(audioMsg);
+          pc.playMessage(
+            audioMsg,
+            startPosition:
+                !isLive && _cardPosition > Duration.zero ? _cardPosition : null,
+          );
         }
         return;
       }
@@ -434,7 +470,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final pc = widget.playerController;
     final isLive = _liveStatus.state == LiveState.liveNow;
     if (!_isInCardAudioMode) {
-      // Video -> True Audio-Only (pauses YouTube WebView to stop video data & allow lock-screen playback)
       final pos = isLive
           ? Duration.zero
           : _heroYoutubeSync.currentPosition(
@@ -442,6 +477,7 @@ class _HomeScreenState extends State<HomeScreen> {
               fallback: _cardPosition,
             );
       _liveYoutubeController?.pause();
+      _disposeLiveYoutubeController();
       if (!isLive && _latestMessage != null && pos > Duration.zero) {
         widget.storage?.saveResumePosition(_latestMessage!.id, pos);
       }
@@ -469,7 +505,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     } else {
-      // Audio -> Video
       final pos = (heroMsg != null &&
               pc.currentMessage?.id == heroMsg.id &&
               pc.position > Duration.zero)
@@ -525,16 +560,32 @@ class _HomeScreenState extends State<HomeScreen> {
           .where((a) => a.isActiveAt(now) && !dismissed.contains(a.id))
           .toList();
 
-      // Check continue listening
       Message? continueMsg;
       final lastId = widget.storage?.getLastPlayedMessageId();
       if (lastId != null) {
         final messages = await widget.messagesRepository.getMessages();
-        continueMsg = messages.cast<Message?>().firstWhere(
+        final candidate = messages.cast<Message?>().firstWhere(
               (m) => m?.id == lastId,
               orElse: () => null,
             );
+        if (candidate != null &&
+            AudioPlayability.isPlayable(
+              candidate,
+              repository: widget.messagesRepository,
+              playerController: widget.playerController,
+              downloadManager: widget.downloadManager,
+            )) {
+          continueMsg = candidate;
+        }
       }
+      final fallbackAudioLatest = AudioPlayability.isPlayable(
+        latestMsg,
+        repository: widget.messagesRepository,
+        playerController: widget.playerController,
+        downloadManager: widget.downloadManager,
+      )
+          ? latestMsg
+          : null;
 
       if (live.isLive &&
           live.youtubeVideoId != null &&
@@ -557,7 +608,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _announcementIndex = 0;
           }
           _liveStatus = live;
-          _continueListeningMessage = continueMsg ?? latestMsg;
+          _continueListeningMessage = continueMsg ?? fallbackAudioLatest;
           _isLoading = false;
         });
       }
@@ -573,8 +624,6 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((a) => !_dismissedAnnouncementIds.contains(a.id))
         .toList();
     if (_liveStatus.isLive && active.length > 1) {
-      // Hero card already displays the active broadcast, so avoid repeating the
-      // generic weekly service reminder right below it.
       final withoutLiveFallback =
           active.where((a) => a.id != 'service_times_live').toList();
       if (withoutLiveFallback.isNotEmpty) {
@@ -595,696 +644,69 @@ class _HomeScreenState extends State<HomeScreen> {
     await widget.storage?.dismissAnnouncement(id);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.hofColors;
-    final visibleAnnouncements = _visibleAnnouncements;
-
-    return Scaffold(
-      backgroundColor: colors.bg,
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await _loadHomeData(forceRefresh: true);
-          widget.onRefreshNotifications?.call();
-        },
-        color: colors.brand,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: AppSpacing.s40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Pastoral Greeting Header (Fixed — displays immediately)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s16,
-                  AppSpacing.s16,
-                  AppSpacing.s16,
-                  AppSpacing.s12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppStrings.homeGreetingScript,
-                      style: AppTypography.scriptMoment(color: colors.brand),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Heritage of Faith Church',
-                      style: AppTypography.titleLarge(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Raising Stronger Believers, Families, Local Churches.',
-                      style: AppTypography.bodyMedium(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-
-              // If Loading, show elegant shimmer placeholders
-              if (_isLoading) ...[
-                // Hero Card Shimmer
-                const Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: ShimmerHeroCard(),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-                // Secondary Strip Shimmer
-                const Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: Shimmer(
-                    child: ShimmerBox(width: double.infinity, height: 68),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s24),
-                // Recent Series Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
-                  child: Text(
-                    'RECENT TEACHING SERIES',
-                    style: AppTypography.labelSmall(color: colors.brand),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s8),
-                const ShimmerSeriesShelf(),
-                const SizedBox(height: AppSpacing.s20),
-                // Blog Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
-                  child: Text(
-                    'FROM THE BLOG',
-                    style: AppTypography.labelSmall(color: colors.brand),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s8),
-                const Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: Shimmer(
-                    child: ShimmerBox(width: double.infinity, height: 110),
-                  ),
-                ),
-              ] else ...[
-                // 2. Hero Section (Live Now / Latest Message)
-                Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: _buildHeroSection(context, colors),
-                ),
-
-                // 3. Continue Listening Card
-                if (_continueListeningMessage != null) ...[
-                  const SizedBox(height: AppSpacing.s16),
-                  Padding(
-                    padding: AppSpacing.screenPadding,
-                    child: _buildContinueListeningCard(context, colors),
-                  ),
-                ],
-
-                // 4. Dynamic Church Spotlight / Announcements Strip
-                if (visibleAnnouncements.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.s16),
-                  Padding(
-                    padding: AppSpacing.screenPadding,
-                    child: _buildAnnouncementCard(
-                      context,
-                      colors,
-                      visibleAnnouncements,
-                    ),
-                  ),
-                ],
-
-                // 5. Recent Series Shelf
-                if (_recentSeries.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.s24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'RECENT TEACHING SERIES',
-                            style: AppTypography.labelSmall(color: colors.brand),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            if (widget.onNavigateToMessages != null) {
-                              widget.onNavigateToMessages!();
-                            } else {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => AllSeriesScreen(
-                                    messagesRepository: widget.messagesRepository,
-                                    playerController: widget.playerController,
-                                    downloadManager: widget.downloadManager,
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                          child: Text(
-                            'See All',
-                            style: AppTypography.labelMedium(color: colors.brand),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.s8),
-                  SizedBox(
-                    height: 245,
-                    child: ListView.builder(
-                      padding: AppSpacing.screenPadding,
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _recentSeries.length,
-                      itemBuilder: (context, index) {
-                        final series = _recentSeries[index];
-                        return SeriesPosterCard(
-                          series: series,
-                          onTap: () {
-                            _pauseHeroVideoOnly();
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => SeriesDetailScreen(
-                                  series: series,
-                                  messagesRepository: widget.messagesRepository,
-                                  playerController: widget.playerController,
-                                  downloadManager: widget.downloadManager,
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-
-                // 6. Editorial Blog Preview
-                if (_latestPost != null) ...[
-                  const SizedBox(height: AppSpacing.s20),
-                  Padding(
-                    padding: AppSpacing.screenPadding,
-                    child: _buildEditorialPostPreview(context, colors),
-                  ),
-                ],
-              ],
-
-              // 7. Give Section (Fixed navigation — always visible)
-              const SizedBox(height: AppSpacing.s24),
-              Padding(
-                padding: AppSpacing.screenPadding,
-                child: _buildGiveAndSalvationRow(context, colors),
-              ),
-            ],
-          ),
+  Future<void> _openLiveServiceScreen() async {
+    _liveYoutubeController?.pause();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LiveServiceScreen(
+          liveRepository: widget.liveRepository,
+          messagesRepository: widget.messagesRepository,
+          playerController: widget.playerController,
+          downloadManager: widget.downloadManager,
+          storage: widget.storage,
+          initialAudioOnly: _isInCardAudioMode,
         ),
       ),
     );
   }
 
-  Widget _buildInCardMediaStage(BuildContext context, HOFColors colors) {
+  Future<void> _openFullscreenHero() async {
     final isLive = _liveStatus.state == LiveState.liveNow;
-    return InCardMediaPlayer(
-      youtubeController: _liveYoutubeController,
-      thumbnailUrl: _latestMessage?.thumbnailUrl ?? '',
-      videoBadgeLabel: isLive ? 'LIVE NOW' : 'LATEST MESSAGE',
-      audioBadgeLabel: isLive ? 'LIVE NOW • AUDIO' : 'AUDIO MODE',
-      showLiveDot: isLive,
-      isAudioMode: _isInCardAudioMode,
-      isPlaying: _isCardPlaying,
-      isMuted: _isCardMuted,
-      playbackRate: _cardPlaybackRate,
-      position: _cardPosition,
-      duration: _cardDuration,
-      fallbackLabel: isLive ? 'LIVE BROADCAST' : 'VIDEO MESSAGE',
-      onTogglePlayPause: _toggleCardPlayPause,
-      onSeekRelative: _seekCardRelative,
-      onSeekTo: _seekCardTo,
-      onCyclePlaybackRate: _cycleCardPlaybackRate,
-      onToggleMute: _toggleCardMute,
-      onToggleAudioMode: _toggleInCardAudioMode,
-      onFullscreen: () async {
-        final activePos = _isInCardAudioMode
-            ? widget.playerController.position
-            : _heroYoutubeSync.currentPosition(
-                _liveYoutubeController,
-                fallback: _cardPosition,
-              );
-        _liveYoutubeController?.pause();
-        if (isLive) {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => LiveServiceScreen(
-                liveRepository: widget.liveRepository,
-                messagesRepository: widget.messagesRepository,
-                playerController: widget.playerController,
-                downloadManager: widget.downloadManager,
-                storage: widget.storage,
-                initialAudioOnly: _isInCardAudioMode,
-              ),
-            ),
+    final activePos = _isInCardAudioMode
+        ? widget.playerController.position
+        : _heroYoutubeSync.currentPosition(
+            _liveYoutubeController,
+            fallback: _cardPosition,
           );
-        } else if (_latestMessage != null) {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => VideoPlayerScreen(
-                message: _latestMessage!,
-                playerController: widget.playerController,
-                downloadManager: widget.downloadManager,
-                messagesRepository: widget.messagesRepository,
-                storage: widget.storage,
-                initialAudioMode: _isInCardAudioMode,
-                initialPosition: activePos > Duration.zero ? activePos : null,
-              ),
-            ),
-          );
-          if (!mounted || _latestMessage == null) return;
-          final pc = widget.playerController;
-          final isAudioOwnedNow =
-              pc.currentMessage?.id == _latestMessage!.id && pc.isPlaying;
-          final updatedPos = pc.currentMessage?.id == _latestMessage!.id
-              ? pc.position
-              : (widget.storage?.getResumePosition(_latestMessage!.id) ??
-                  _cardPosition);
-          setState(() {
-            _isInCardAudioMode = isAudioOwnedNow;
-            if (isAudioOwnedNow) {
-              _ownsSharedAudio = true;
-              _ownedAudioMessageId = _latestMessage!.id;
-              _isCardPlaying = true;
-            }
-            if (updatedPos > Duration.zero) {
-              _cardPosition = updatedPos;
-            }
-          });
-        }
-      },
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // HERO SECTION
-  // ---------------------------------------------------------------------------
-  Widget _buildHeroSection(BuildContext context, HOFColors colors) {
-    // If Live Now
-    if (_liveStatus.state == LiveState.liveNow) {
-      return Container(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: AppRadii.borderLg,
-          border: Border.all(color: colors.border, width: 1),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildInCardMediaStage(context, colors),
-            // Clean Live title & description below card
-            InkWell(
-              onTap: () {
-                _liveYoutubeController?.pause();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LiveServiceScreen(
-                      liveRepository: widget.liveRepository,
-                      messagesRepository: widget.messagesRepository,
-                      playerController: widget.playerController,
-                      downloadManager: widget.downloadManager,
-                      storage: widget.storage,
-                      initialAudioOnly: _isInCardAudioMode,
-                    ),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.s16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _liveStatus.streamTitle,
-                            style: AppTypography.titleMedium(color: colors.textPrimary),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _liveStatus.streamDescription,
-                            style: AppTypography.caption(color: colors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s8),
-                    Builder(
-                      builder: (btnCtx) => IconButton(
-                        tooltip: 'Share Live Stream',
-                        constraints: const BoxConstraints(
-                          minWidth: AppSpacing.minTouchTarget,
-                          minHeight: AppSpacing.minTouchTarget,
-                        ),
-                        icon: Icon(LucideIcons.share2, size: 20, color: colors.brand),
-                        onPressed: () => AppShare.shareLiveStatus(btnCtx, _liveStatus),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+    _liveYoutubeController?.pause();
+    if (isLive) {
+      await _openLiveServiceScreen();
+      return;
     }
+    if (_latestMessage == null) return;
 
-    // Normal Hero Message Card (16:9 ratio with direct in-card video & audio playback)
-    final msg = _latestMessage;
-    if (msg == null) return const SizedBox.shrink();
-
-    final dateFormatted = DateFormat('MMMM d, yyyy').format(msg.date);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppRadii.borderLg,
-        border: Border.all(color: colors.border, width: 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 16:9 Stage: either active in-card VidMate player (video or audio) or poster thumbnail
-          if (_isHeroPlayerActive)
-            _buildInCardMediaStage(context, colors)
-          else
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: GestureDetector(
-                onTap: () => _startHeroPlaybackInCard(msg, audioMode: false),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    msg.thumbnailUrl.isNotEmpty
-                        ? Image.network(
-                            msg.thumbnailUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(color: colors.brandTint),
-                          )
-                        : Container(color: colors.brandTint),
-                    Container(color: colors.textPrimary.withValues(alpha: 0.25)),
-                    Center(
-                      child: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: const BoxDecoration(
-                          color: AppColors.lightBrand,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.play, color: AppColors.white, size: 24),
-                          tooltip: 'Play Message',
-                          onPressed: () => _startHeroPlaybackInCard(msg, audioMode: false),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.lightBrand,
-                          borderRadius: AppRadii.borderSm,
-                        ),
-                        child: Text(
-                          'LATEST MESSAGE',
-                          style: AppTypography.labelSmall(
-                            color: AppColors.white,
-                            weight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 12,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.lightTextPrimary.withValues(alpha: 0.85),
-                          borderRadius: AppRadii.borderSm,
-                        ),
-                        child: Text(
-                          msg.durationFormatted,
-                          style: AppTypography.caption(color: AppColors.white),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                _liveYoutubeController?.pause();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => MessageDetailScreen(
-                      message: msg,
-                      messagesRepository: widget.messagesRepository,
-                      playerController: widget.playerController,
-                      downloadManager: widget.downloadManager,
-                    ),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.s16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      msg.title,
-                      style: AppTypography.titleMedium(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${msg.speaker} • $dateFormatted',
-                      style: AppTypography.caption(color: colors.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpacing.s12),
-                    Wrap(
-                      spacing: AppSpacing.s8,
-                      runSpacing: AppSpacing.s8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (msg.hasDisplayableScripture)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: colors.brandTint,
-                              borderRadius: AppRadii.borderSm,
-                            ),
-                            child: Text(
-                              '${msg.scriptureRef} ${msg.scriptureTranslation}',
-                              style: AppTypography.caption(
-                                color: colors.brand,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        Wrap(
-                          spacing: AppSpacing.s8,
-                          runSpacing: AppSpacing.s8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(110, 38),
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                              ),
-                              icon: Icon(
-                                _isHeroPlayerActive && _isInCardAudioMode && msg.hasVideo
-                                    ? LucideIcons.video
-                                    : (_isHeroPlayerActive && _isCardPlaying
-                                        ? LucideIcons.pause
-                                        : LucideIcons.headphones),
-                                size: 16,
-                                color: AppColors.white,
-                              ),
-                              label: Text(
-                                _isHeroPlayerActive && _isInCardAudioMode && msg.hasVideo
-                                    ? 'Switch Video'
-                                    : (_isHeroPlayerActive && _isCardPlaying
-                                        ? 'Pause Audio'
-                                        : 'Listen Audio'),
-                                style: AppTypography.labelSmall(color: AppColors.white),
-                              ),
-                              onPressed: () {
-                                if (_isHeroPlayerActive) {
-                                  if (msg.hasVideo) {
-                                    _toggleInCardAudioMode();
-                                  } else {
-                                    _toggleCardPlayPause();
-                                  }
-                                } else {
-                                  _startHeroPlaybackInCard(msg, audioMode: true);
-                                }
-                              },
-                            ),
-                            Builder(
-                              builder: (btnCtx) => OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(48, 38),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  side: BorderSide(color: colors.border),
-                                ),
-                                icon: Icon(LucideIcons.share2, size: 15, color: colors.brand),
-                                label: Text(
-                                  'Share',
-                                  style: AppTypography.labelSmall(color: colors.brand),
-                                ),
-                                onPressed: () => AppShare.shareMessage(btnCtx, msg),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerScreen(
+          message: _latestMessage!,
+          playerController: widget.playerController,
+          downloadManager: widget.downloadManager,
+          messagesRepository: widget.messagesRepository,
+          storage: widget.storage,
+          initialAudioMode: _isInCardAudioMode,
+          initialPosition: activePos > Duration.zero ? activePos : null,
+        ),
       ),
     );
-  }
-
-  // ---------------------------------------------------------------------------
-  // CONTINUE LISTENING CARD
-  // ---------------------------------------------------------------------------
-  Widget _buildContinueListeningCard(BuildContext context, HOFColors colors) {
-    final msg = _continueListeningMessage!;
-    return ListenableBuilder(
-      listenable: widget.playerController,
-      builder: (context, _) {
-        final isCurrent = widget.playerController.currentMessage?.id == msg.id;
-        final isPlaying = isCurrent && widget.playerController.isPlaying;
-
-        return Container(
-          decoration: BoxDecoration(
-            color: colors.surfaceAlt,
-            borderRadius: AppRadii.borderMd,
-            border: Border.all(color: colors.border, width: 1),
-          ),
-          padding: const EdgeInsets.all(AppSpacing.s12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colors.brandTint,
-                  borderRadius: AppRadii.borderSm,
-                ),
-                child: Icon(LucideIcons.disc, color: colors.brand, size: 20),
-              ),
-              const SizedBox(width: AppSpacing.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'CONTINUE LISTENING',
-                      style: AppTypography.caption(
-                        color: colors.brand,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      msg.title,
-                      style: AppTypography.titleSmall(color: colors.textPrimary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${msg.speaker} • ${msg.durationFormatted}',
-                      style: AppTypography.caption(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              Builder(
-                builder: (btnCtx) => IconButton(
-                  iconSize: 20,
-                  constraints: const BoxConstraints(
-                    minWidth: AppSpacing.minTouchTarget,
-                    minHeight: AppSpacing.minTouchTarget,
-                  ),
-                  icon: Icon(LucideIcons.share2, color: colors.textSecondary),
-                  tooltip: msg.hasVideo ? 'Share video link' : 'Share message',
-                  onPressed: () => AppShare.shareMessage(btnCtx, msg),
-                ),
-              ),
-              IconButton(
-                iconSize: 24,
-                icon: Icon(
-                  isPlaying ? LucideIcons.pause : LucideIcons.play,
-                  color: colors.brand,
-                ),
-                tooltip: isPlaying ? 'Pause' : 'Resume',
-                onPressed: () {
-                  _ownsSharedAudio = false;
-                  _ownedAudioMessageId = null;
-                  _pauseHeroVideoOnly();
-                  if (isPlaying) {
-                    widget.playerController.pause();
-                  } else {
-                    widget.playerController.playMessage(msg);
-                  }
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // DYNAMIC CHURCH SPOTLIGHT / ANNOUNCEMENT CARD
-  // ---------------------------------------------------------------------------
-  IconData _announcementIconData(AnnouncementIcon icon) {
-    switch (icon) {
-      case AnnouncementIcon.radio:
-        return LucideIcons.radio;
-      case AnnouncementIcon.headphones:
-        return LucideIcons.headphones;
-      case AnnouncementIcon.video:
-        return LucideIcons.video;
-      case AnnouncementIcon.book:
-        return LucideIcons.bookOpen;
-      case AnnouncementIcon.heart:
-        return LucideIcons.heartHandshake;
-      case AnnouncementIcon.mapPin:
-        return LucideIcons.mapPin;
-      case AnnouncementIcon.megaphone:
-        return LucideIcons.megaphone;
-      case AnnouncementIcon.calendar:
-        return LucideIcons.calendar;
-    }
+    if (!mounted || _latestMessage == null) return;
+    final pc = widget.playerController;
+    final isAudioOwnedNow =
+        pc.currentMessage?.id == _latestMessage!.id && pc.isPlaying;
+    final updatedPos = pc.currentMessage?.id == _latestMessage!.id
+        ? pc.position
+        : (widget.storage?.getResumePosition(_latestMessage!.id) ??
+            _cardPosition);
+    setState(() {
+      _isInCardAudioMode = isAudioOwnedNow;
+      if (isAudioOwnedNow) {
+        _ownsSharedAudio = true;
+        _ownedAudioMessageId = _latestMessage!.id;
+        _isCardPlaying = true;
+      }
+      if (updatedPos > Duration.zero) {
+        _cardPosition = updatedPos;
+      }
+    });
   }
 
   Future<void> _handleAnnouncementAction(
@@ -1295,17 +717,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case AnnouncementActionType.liveService:
         _pauseHeroVideoOnly();
         if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => LiveServiceScreen(
-              liveRepository: widget.liveRepository,
-              messagesRepository: widget.messagesRepository,
-              playerController: widget.playerController,
-              downloadManager: widget.downloadManager,
-              storage: widget.storage,
-            ),
-          ),
-        );
+        await _openLiveServiceScreen();
         return;
 
       case AnnouncementActionType.series:
@@ -1334,36 +746,11 @@ class _HomeScreenState extends State<HomeScreen> {
           );
           return;
         }
-        if (widget.onNavigateToMessages != null) {
-          widget.onNavigateToMessages!();
-        } else {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => AllSeriesScreen(
-                messagesRepository: widget.messagesRepository,
-                playerController: widget.playerController,
-                downloadManager: widget.downloadManager,
-              ),
-            ),
-          );
-        }
+        _openSeriesLibrary();
         return;
 
       case AnnouncementActionType.messages:
-        if (widget.onNavigateToMessages != null) {
-          widget.onNavigateToMessages!();
-        } else {
-          _pauseHeroVideoOnly();
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => AllSeriesScreen(
-                messagesRepository: widget.messagesRepository,
-                playerController: widget.playerController,
-                downloadManager: widget.downloadManager,
-              ),
-            ),
-          );
-        }
+        _openSeriesLibrary();
         return;
 
       case AnnouncementActionType.connect:
@@ -1403,7 +790,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
 
       case AnnouncementActionType.devotional:
-        DevotionalSheet.show(context, ann);
+        _pauseHeroVideoOnly();
+        DevotionalReaderScreen.openAnnouncement(
+          context,
+          ann,
+          announcementsRepository: widget.announcementsRepository,
+          storage: widget.storage,
+        );
         return;
 
       case AnnouncementActionType.none:
@@ -1411,425 +804,214 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _buildAnnouncementCard(
-    BuildContext context,
-    HOFColors colors,
-    List<Announcement> items,
-  ) {
-    final safeIndex = _announcementIndex.clamp(0, items.length - 1);
-    final ann = items[safeIndex];
-    final hasMultiple = items.length > 1;
-    final hasAction = ann.actionLabel != null &&
-        ann.actionType != AnnouncementActionType.none;
-
-    final Color bgColor;
-    final Color borderColor;
-    final Color iconTileBg;
-    final Color accentColor;
-    switch (ann.tone) {
-      case AnnouncementTone.warm:
-        bgColor = colors.surfaceAlt;
-        borderColor = colors.accentText.withValues(alpha: 0.28);
-        iconTileBg = colors.surface;
-        accentColor = colors.accentText;
-        break;
-      case AnnouncementTone.neutral:
-        bgColor = colors.surface;
-        borderColor = colors.border;
-        iconTileBg = colors.brandTint;
-        accentColor = colors.brand;
-        break;
-      case AnnouncementTone.brand:
-        bgColor = colors.brandTint;
-        borderColor = colors.brand.withValues(alpha: 0.3);
-        iconTileBg = colors.surface;
-        accentColor = colors.brand;
-        break;
+  void _openSeriesLibrary() {
+    if (widget.onNavigateToMessages != null) {
+      widget.onNavigateToMessages!();
+    } else {
+      _pauseHeroVideoOnly();
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AllSeriesScreen(
+            messagesRepository: widget.messagesRepository,
+            playerController: widget.playerController,
+            downloadManager: widget.downloadManager,
+          ),
+        ),
+      );
     }
+  }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: AppRadii.borderMd,
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.s16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  Widget _buildInCardMediaStage(BuildContext context, HOFColors colors) {
+    final isLive = _liveStatus.state == LiveState.liveNow;
+    final pc = widget.playerController;
+    final activeAudioMsg = _activeHeroAudioMessage;
+    final isOwnAudio =
+        activeAudioMsg != null && pc.currentMessage?.id == activeAudioMsg.id;
+
+    return InCardMediaPlayer(
+      youtubeController: _liveYoutubeController,
+      thumbnailUrl: _latestMessage?.thumbnailUrl ?? '',
+      videoBadgeLabel: isLive ? 'LIVE NOW' : 'LATEST MESSAGE',
+      audioBadgeLabel: isLive ? 'LIVE NOW • AUDIO' : 'AUDIO MODE',
+      showLiveDot: isLive,
+      isAudioMode: _isInCardAudioMode,
+      isPlaying: _isCardPlaying,
+      isBuffering: _isInCardAudioMode && isOwnAudio && pc.isBuffering,
+      errorMessage:
+          _isInCardAudioMode && isOwnAudio ? pc.playbackErrorMessage : null,
+      isMuted: _isCardMuted,
+      playbackRate: _cardPlaybackRate,
+      position: _cardPosition,
+      duration: _cardDuration,
+      fallbackLabel: isLive ? 'LIVE BROADCAST' : 'VIDEO MESSAGE',
+      onTogglePlayPause: _toggleCardPlayPause,
+      onSeekRelative: _seekCardRelative,
+      onSeekTo: _seekCardTo,
+      onCyclePlaybackRate: _cycleCardPlaybackRate,
+      onToggleMute: _toggleCardMute,
+      onToggleAudioMode: _toggleInCardAudioMode,
+      onFullscreen: _openFullscreenHero,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.hofColors;
+    final visibleAnnouncements = _visibleAnnouncements;
+
+    return Scaffold(
+      backgroundColor: colors.bg,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          widget.playerController.clearUnplayableAudioIds();
+          await _loadHomeData(forceRefresh: true);
+          widget.onRefreshNotifications?.call();
+        },
+        color: colors.brand,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: AppSpacing.s40),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: iconTileBg,
-                  borderRadius: AppRadii.borderSm,
-                ),
-                child: Icon(
-                  _announcementIconData(ann.icon),
-                  color: accentColor,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (ann.eyebrow != null && ann.eyebrow!.isNotEmpty) ...[
-                      Text(
-                        ann.eyebrow!,
-                        style: AppTypography.caption(
-                          color: accentColor,
-                          weight: FontWeight.w700,
+              const HomeGreetingHeader(),
+              if (_isLoading)
+                const HomeLoadingPlaceholders()
+              else ...[
+                Padding(
+                  padding: AppSpacing.screenPadding,
+                  child: HomeHeroCard(
+                    liveStatus: _liveStatus,
+                    latestMessage: _latestMessage,
+                    playerController: widget.playerController,
+                    isHeroPlayerActive: _isHeroPlayerActive,
+                    isInCardAudioMode: _isInCardAudioMode,
+                    isCardPlaying: _isCardPlaying,
+                    canListenAudio: _latestMessage != null &&
+                        AudioPlayability.isPlayable(
+                          _latestMessage!,
+                          repository: widget.messagesRepository,
+                          playerController: widget.playerController,
+                          downloadManager: widget.downloadManager,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                    ],
-                    Text(
-                      ann.title,
-                      style: AppTypography.titleSmall(color: colors.textPrimary),
-                    ),
-                    if (ann.scriptureRef != null &&
-                        ann.scriptureRef!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        ann.scriptureRef!,
-                        style: AppTypography.caption(
-                          color: accentColor,
-                          weight: FontWeight.w600,
+                    mediaStageBuilder: _buildInCardMediaStage,
+                    onOpenLiveScreen: _openLiveServiceScreen,
+                    onOpenMessageDetail: () {
+                      final msg = _latestMessage;
+                      if (msg == null) return;
+                      _liveYoutubeController?.pause();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => MessageDetailScreen(
+                            message: msg,
+                            messagesRepository: widget.messagesRepository,
+                            playerController: widget.playerController,
+                            downloadManager: widget.downloadManager,
+                          ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 4),
-                    Text(
-                      ann.body,
-                      style: AppTypography.bodyMedium(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              if (ann.dismissible)
-                IconButton(
-                  tooltip: 'Dismiss notice',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    LucideIcons.x,
-                    size: 18,
-                    color: colors.textMuted,
+                      );
+                    },
+                    onPlayHeroVideo: () {
+                      final msg = _latestMessage;
+                      if (msg != null) {
+                        _startHeroPlaybackInCard(msg, audioMode: false);
+                      }
+                    },
+                    onAudioPrimaryTap: () {
+                      final msg = _latestMessage;
+                      if (msg == null) return;
+                      if (_isHeroPlayerActive && _isInCardAudioMode) {
+                        _toggleCardPlayPause();
+                      } else {
+                        _startHeroPlaybackInCard(msg, audioMode: true);
+                      }
+                    },
                   ),
-                  onPressed: () => _dismissAnnouncement(ann.id),
                 ),
-            ],
-          ),
-          if (hasAction || hasMultiple) ...[
-            const SizedBox(height: AppSpacing.s8),
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                spacing: AppSpacing.s8,
-                runSpacing: AppSpacing.s4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (hasAction)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        minimumSize: const Size(48, 48),
-                        alignment: Alignment.centerLeft,
-                      ),
-                      onPressed: () => _handleAnnouncementAction(context, ann),
-                      icon: Icon(
-                        ann.actionType == AnnouncementActionType.externalUrl
-                            ? LucideIcons.externalLink
-                            : LucideIcons.arrowRight,
-                        size: 14,
-                        color: accentColor,
-                      ),
-                      label: Text(
-                        ann.actionLabel!,
-                        style: AppTypography.labelMedium(color: accentColor),
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Builder(
-                        builder: (btnCtx) => IconButton(
-                          tooltip: 'Share notice',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: Icon(
-                            LucideIcons.share2,
-                            size: 18,
-                            color: colors.textSecondary,
-                          ),
-                          onPressed: () =>
-                              AppShare.shareAnnouncement(btnCtx, ann),
-                        ),
-                      ),
-                      if (hasMultiple) ...[
-                        IconButton(
-                          tooltip: 'Previous notice',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: Icon(
-                            LucideIcons.chevronLeft,
-                            size: 18,
-                            color: colors.textSecondary,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _announcementIndex =
-                                  (safeIndex - 1 + items.length) % items.length;
-                            });
-                          },
-                        ),
-                        Text(
-                          '${safeIndex + 1} / ${items.length}',
-                          style: AppTypography.caption(
-                            color: colors.textSecondary,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Next notice',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: Icon(
-                            LucideIcons.chevronRight,
-                            size: 18,
-                            color: colors.textSecondary,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _announcementIndex = (safeIndex + 1) % items.length;
-                            });
-                          },
-                        ),
-                      ],
-                    ],
+                if (_continueListeningMessage != null) ...[
+                  const SizedBox(height: AppSpacing.s16),
+                  Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: HomeContinueListeningCard(
+                      fallbackMessage: _continueListeningMessage!,
+                      playerController: widget.playerController,
+                      onTogglePlayPause: (msg) {
+                        _ownsSharedAudio = false;
+                        _ownedAudioMessageId = null;
+                        _pauseHeroVideoOnly();
+                        final pc = widget.playerController;
+                        if (pc.currentMessage?.id == msg.id && pc.isPlaying) {
+                          pc.pause();
+                        } else {
+                          pc.playMessage(msg);
+                        }
+                      },
+                      onOpenFullPlayer: (msg) {
+                        FullAudioPlayerSheet.show(
+                          context,
+                          playerController: widget.playerController,
+                          storage: widget.storage,
+                          downloadManager: widget.downloadManager,
+                          messagesRepository: widget.messagesRepository,
+                        );
+                      },
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // EDITORIAL BLOG PREVIEW
-  // ---------------------------------------------------------------------------
-  Widget _buildEditorialPostPreview(BuildContext context, HOFColors colors) {
-    final post = _latestPost!;
-    final dateFormatted = DateFormat('MMM d, yyyy').format(post.date);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppRadii.borderMd,
-        border: Border.all(color: colors.border, width: 1),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.s16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'FROM THE BLOG',
-                  style: AppTypography.labelSmall(color: colors.brand),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s8),
-              Text(
-                '${post.readingTimeMinutes} min read',
-                style: AppTypography.caption(color: colors.textMuted),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          // Newsreader Editorial Serif Title
-          Text(
-            post.title,
-            style: AppTypography.bodyEditorial(
-              color: colors.textPrimary,
-              fontSize: 18,
-              weight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            post.excerpt,
-            style: AppTypography.bodyMedium(color: colors.textSecondary),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          Wrap(
-            spacing: AppSpacing.s8,
-            runSpacing: AppSpacing.s4,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                '${post.author} • $dateFormatted',
-                style: AppTypography.caption(color: colors.textMuted),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 32),
-                ),
-                onPressed: () {
-                  if (widget.onNavigateToRead != null) {
-                    widget.onNavigateToRead!();
-                  } else {
-                    ExternalLinkSheet.show(
-                      context,
-                      url: ExternalLinks.blog,
-                      destinationName: 'Heritage of Faith Blog',
-                    );
-                  }
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Read Article',
-                      style: AppTypography.labelSmall(color: colors.brand),
+                if (visibleAnnouncements.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.s16),
+                  Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: HomeAnnouncementCard(
+                      items: visibleAnnouncements,
+                      currentIndex: _announcementIndex,
+                      onIndexChanged: (next) =>
+                          setState(() => _announcementIndex = next),
+                      onAction: (ann) => _handleAnnouncementAction(context, ann),
+                      onDismiss: _dismissAnnouncement,
                     ),
-                    const SizedBox(width: 4),
-                    Icon(LucideIcons.chevronRight, size: 14, color: colors.brand),
-                  ],
-                ),
-              ),
-              Builder(
-                builder: (btnCtx) => IconButton(
-                  tooltip: 'Share article',
-                  constraints: const BoxConstraints(
-                    minWidth: AppSpacing.minTouchTarget,
-                    minHeight: AppSpacing.minTouchTarget,
                   ),
-                  icon: Icon(
-                    LucideIcons.share2,
-                    size: 18,
-                    color: colors.textSecondary,
+                ],
+                if (_recentSeries.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.s24),
+                  HomeRecentSeriesShelf(
+                    seriesList: _recentSeries,
+                    onSeeAll: _openSeriesLibrary,
+                    onOpenSeries: (series) {
+                      _pauseHeroVideoOnly();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SeriesDetailScreen(
+                            series: series,
+                            messagesRepository: widget.messagesRepository,
+                            playerController: widget.playerController,
+                            downloadManager: widget.downloadManager,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  onPressed: () => AppShare.shareArticle(btnCtx, post),
-                ),
+                ],
+                if (_latestPost != null) ...[
+                  const SizedBox(height: AppSpacing.s20),
+                  Padding(
+                    padding: AppSpacing.screenPadding,
+                    child: HomeEditorialPostCard(
+                      post: _latestPost!,
+                      onNavigateToRead: widget.onNavigateToRead,
+                    ),
+                  ),
+                ],
+              ],
+              const SizedBox(height: AppSpacing.s24),
+              const Padding(
+                padding: AppSpacing.screenPadding,
+                child: HomeGiveCard(),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // GIVE ROW (Give appears once in the Home body)
-  // ---------------------------------------------------------------------------
-  Widget _buildGiveAndSalvationRow(BuildContext context, HOFColors colors) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppRadii.borderMd,
-        border: Border.all(color: colors.border, width: 1),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: AppRadii.borderMd,
-          onTap: () {
-            ExternalLinkSheet.show(
-              context,
-              url: ExternalLinks.giving,
-              destinationName: 'HOF Online Giving',
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.s16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colors.brandTint,
-                    borderRadius: AppRadii.borderSm,
-                  ),
-                  child: const BrandIcon(
-                    icon: BrandIconType.give,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.s16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Give',
-                        style: AppTypography.titleSmall(color: colors.textPrimary),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Partner in the Gospel through our secure giving portal.',
-                        style: AppTypography.caption(color: colors.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(LucideIcons.arrowUpRight, size: 18, color: colors.brand),
-              ],
-            ),
           ),
         ),
       ),
     );
-    // [Know Jesus / Salvation Card commented out per user request]
-    /*
-    return Row(
-      children: [
-        // Give Card
-        Expanded(...),
-        // Know Jesus Card
-        Expanded(...),
-      ],
-    );
-    */
   }
-
-  // [Salvation dialog commented out per user request]
-  /*
-  void _showSalvationDialog(BuildContext context, HOFColors colors) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => Container(
-        ...
-      ),
-    );
-  }
-  */
 }

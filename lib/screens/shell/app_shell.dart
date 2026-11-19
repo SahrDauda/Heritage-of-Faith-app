@@ -12,12 +12,11 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/common/brand_icon.dart';
 import '../../widgets/common/hof_logo.dart';
 import '../../widgets/common/offline_banner.dart';
-import '../../widgets/dialogs/notification_settings_sheet.dart';
+import '../notifications/notifications_screen.dart';
 import '../../core/models/app_notification.dart';
 import '../../core/services/notifications/hof_notification_service.dart';
 import '../live/live_service_screen.dart';
 import '../messages/message_detail_screen.dart';
-import '../../widgets/dialogs/devotional_sheet.dart';
 import '../../widgets/player/persistent_mini_player.dart';
 import '../../core/services/download/download_manager.dart';
 import '../../core/services/repositories/announcements_repository.dart';
@@ -35,6 +34,7 @@ import '../connect/connect_tab_screen.dart';
 import '../home/home_screen.dart';
 import '../messages/messages_tab_screen.dart';
 import '../more/more_tab_screen.dart';
+import '../read/devotional_reader_screen.dart';
 import '../read/read_tab_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -106,6 +106,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ReadTabScreen(
       postsRepository: widget.postsRepository,
       booksRepository: widget.booksRepository ?? MockBooksRepository(),
+      announcementsRepository: widget.announcementsRepository,
       storage: widget.storage,
     ),
     ConnectTabScreen(
@@ -118,6 +119,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       playerController: widget.playerController,
       messagesRepository: widget.messagesRepository,
       storage: widget.storage,
+      notificationService: _notificationService,
+      onNotificationSelected: _handleNotificationItem,
       onThemeModeChanged: widget.onThemeModeChanged,
     ),
   ];
@@ -309,9 +312,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               : list.firstOrNull;
           if (!mounted) return;
           if (match != null && match.body.isNotEmpty) {
-            await DevotionalSheet.show(context, match);
+            await DevotionalReaderScreen.openAnnouncement(
+              context,
+              match,
+              announcementsRepository: widget.announcementsRepository,
+              storage: widget.storage,
+            );
           } else {
-            _onTabSelected(0);
+            _onTabSelected(2);
           }
         } catch (_) {
           _onTabSelected(0);
@@ -402,11 +410,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 tooltip: 'Notifications',
                 onPressed: () {
                   _notificationService.checkForUpdates();
-                  NotificationSettingsSheet.show(
-                    context,
-                    storage: widget.storage,
-                    notificationService: _notificationService,
-                    onNotificationSelected: _handleNotificationItem,
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => NotificationsScreen(
+                        notificationService: _notificationService,
+                        storage: widget.storage,
+                        onNotificationSelected: _handleNotificationItem,
+                      ),
+                    ),
                   );
                 },
               );

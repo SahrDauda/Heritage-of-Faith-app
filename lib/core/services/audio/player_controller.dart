@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
@@ -12,10 +13,19 @@ import '../storage/local_storage.dart';
 import 'hof_audio_handler.dart';
 import 'playback_audio_session.dart';
 
+class _CachedStreamUrls {
+  final List<String> urls;
+  final DateTime fetchedAt;
+
+  const _CachedStreamUrls({required this.urls, required this.fetchedAt});
+}
+
 class PlayerController extends ChangeNotifier {
   final LocalStorage? storage;
   AudioPlayer? _audioPlayer;
-  final HOFAudioHandler? audioHandler;
+  HOFAudioHandler? _audioHandler;
+  final Future<HOFAudioHandler?> Function()? _audioHandlerInitializer;
+  Future<HOFAudioHandler?>? _pendingHandlerInit;
   final bool enableAudioPlayer;
   final bool _hasInjectedAudioPlayer;
 
@@ -32,13 +42,14 @@ class PlayerController extends ChangeNotifier {
   Timer? _sleepCountdownTimer;
   Timer? _tickerTimer;
   final List<Message> _queue = [];
-  final Map<String, String> _resolvedAudioUrls = {};
+  final Map<String, _CachedStreamUrls> _resolvedAudioUrls = {};
   String? _playbackErrorMessage;
   int _playRequestId = 0;
   bool _disposed = false;
   Duration? _pendingSeekTarget;
   DateTime? _pendingSeekUntil;
 
+  HOFAudioHandler? get audioHandler => _audioHandler;
   String? get playbackErrorMessage => _playbackErrorMessage;
 
   StreamSubscription<Duration>? _positionSubscription;
@@ -49,7 +60,8 @@ class PlayerController extends ChangeNotifier {
   PlayerController({
     this.storage,
     AudioPlayer? audioPlayer,
-    this.audioHandler,
+    this._audioHandler,
+    this._audioHandlerInitializer,
     this.enableAudioPlayer = true,
   }) : _hasInjectedAudioPlayer = audioPlayer != null {
     if (enableAudioPlayer) {
@@ -66,7 +78,7 @@ class PlayerController extends ChangeNotifier {
         }
         if (hasBinding) {
           try {
-            _audioPlayer = AudioPlayer();
+            _audioPlayer = AudioPlayer(useProxyForRequestHeaders: false);
             _initAudioListeners();
           } catch (e) {
             debugPrint('AudioPlayer initialization skipped: $e');
@@ -75,7 +87,45 @@ class PlayerController extends ChangeNotifier {
       }
     }
 
-    audioHandler?.bindCallbacks(
+    if (_audioHandler != null) {
+      _bindAudioHandler(_audioHandler!);
+    }
+  }
+
+  /// Ensures [HOFAudioHandler] is initialized and attached to this controller
+  /// once the native Activity / UIWindowScene engine is ready.
+  Future<HOFAudioHandler?> ensureAudioHandler() async {
+    if (_disposed) return null;
+    if (_audioHandler != null) return _audioHandler;
+    final init = _audioHandlerInitializer;
+    if (init == null) return null;
+    _pendingHandlerInit ??= init();
+    try {
+      final handler = await _pendingHandlerInit;
+      if (!_disposed && handler != null) {
+        attachAudioHandler(handler);
+      }
+      return _audioHandler;
+    } catch (e) {
+      debugPrint('Deferred AudioHandler init skipped: $e');
+      _pendingHandlerInit = null;
+      return null;
+    }
+  }
+
+  /// Connects [handler] after controller creation (e.g. post-frame service init).
+  void attachAudioHandler(HOFAudioHandler handler) {
+    if (_disposed) return;
+    _audioHandler = handler;
+    _bindAudioHandler(handler);
+    if (_currentMessage != null) {
+      handler.setNowPlaying(_currentMessage!, duration: _duration);
+      _syncHandlerState();
+    }
+  }
+
+  void _bindAudioHandler(HOFAudioHandler handler) {
+    handler.bindCallbacks(
       onPlay: resume,
       onPause: pause,
       onStop: stop,
@@ -84,6 +134,20 @@ class PlayerController extends ChangeNotifier {
       onRewind: skip15Back,
       onSkipToNext: playNext,
       onSetSpeed: setSpeed,
+    );
+  }
+
+  void _syncHandlerState({
+    bool? playing,
+    AudioProcessingState? processingState,
+    Duration? position,
+  }) {
+    _audioHandler?.syncPlaybackState(
+      playing: playing ?? _isPlaying,
+      processingState: processingState,
+      position: position ?? _position,
+      bufferedPosition: _bufferedPosition,
+      speed: _speed,
     );
   }
 
@@ -96,6 +160,10 @@ class PlayerController extends ChangeNotifier {
       _isPlaying = false;
       _playbackErrorMessage ??=
           'Audio stream could not be loaded. Check your connection or try another sermon.';
+      _syncHandlerState(
+        playing: false,
+        processingState: AudioProcessingState.idle,
+      );
       notifyListeners();
     }
   }
@@ -145,7 +213,8 @@ class PlayerController extends ChangeNotifier {
         if (dur != null && dur > Duration.zero) {
           _duration = dur;
           if (_currentMessage != null) {
-            audioHandler?.setNowPlaying(_currentMessage!, duration: dur);
+            _audioHandler?.setNowPlaying(_currentMessage!, duration: dur);
+            _syncHandlerState();
           }
           notifyListeners();
         }
@@ -165,9 +234,16 @@ class PlayerController extends ChangeNotifier {
     _playerStateSubscription = player.playerStateStream.listen(
       (state) {
         if (_disposed) return;
-        _isPlaying = state.playing && _playbackDesired;
-        _isBuffering = state.processingState == ProcessingState.buffering ||
-            state.processingState == ProcessingState.loading;
+        final bufferingNow =
+            state.processingState == ProcessingState.buffering ||
+                state.processingState == ProcessingState.loading;
+        _isBuffering = bufferingNow;
+        _isPlaying = state.playing
+            ? _playbackDesired
+            : (_playbackDesired && bufferingNow);
+        if (state.playing && _playbackDesired) {
+          unawaited(PlaybackAudioSession.ensurePlaybackSession());
+        }
 
         if (state.processingState == ProcessingState.completed) {
           _position = _duration;
@@ -195,6 +271,141 @@ class PlayerController extends ChangeNotifier {
   List<Message> get queue => List.unmodifiable(_queue);
   bool get hasMedia => _currentMessage != null;
 
+  final Set<String> _unplayableAudioMessageIds = {};
+  final Set<String> _unplayableAudioVideoIds = {};
+
+  Set<String> get unplayableAudioMessageIds =>
+      Set.unmodifiable(_unplayableAudioMessageIds);
+  int get unplayableAudioCount =>
+      _unplayableAudioMessageIds.length + _unplayableAudioVideoIds.length;
+
+  /// Returns true when [message] either has no audio source at all or failed
+  /// verification/playback because the audio stream/file is unavailable.
+  bool isMessageMarkedUnplayable(Message message) {
+    if (!message.hasAudio) return true;
+    if (message.hasDirectAudio) {
+      return _unplayableAudioMessageIds.contains(message.id);
+    }
+    if (_unplayableAudioMessageIds.contains(message.id)) return true;
+    final vid = message.youtubeVideoId.trim();
+    if (vid.isNotEmpty && _unplayableAudioVideoIds.contains(vid)) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Marks [message] as unplayable for Audio listings and removes any queued
+  /// occurrences so sequential playback skips unavailable tracks cleanly.
+  void markMessageAudioUnplayable(Message message) {
+    var addedMsg = false;
+    var addedVid = false;
+    final vid = message.youtubeVideoId.trim();
+    if (message.hasDirectAudio || vid.isEmpty) {
+      addedMsg = _unplayableAudioMessageIds.add(message.id);
+    } else {
+      addedVid = _unplayableAudioVideoIds.add(vid);
+    }
+    final prevQueueLen = _queue.length;
+    _queue.removeWhere(isMessageMarkedUnplayable);
+    if (addedMsg || addedVid || _queue.length != prevQueueLen) {
+      notifyListeners();
+    }
+  }
+
+  /// Clears runtime-detected unplayable tracks (e.g. on pull-to-refresh) so
+  /// newly finished streams or fixed uploads can reappear.
+  void clearUnplayableAudioIds() {
+    if (_unplayableAudioMessageIds.isEmpty && _unplayableAudioVideoIds.isEmpty) {
+      return;
+    }
+    _unplayableAudioMessageIds.clear();
+    _unplayableAudioVideoIds.clear();
+    notifyListeners();
+  }
+
+  Future<void> _confirmUnavailableAndMark(
+    Message message,
+    List<String> directCandidates, {
+    required int requestId,
+  }) async {
+    if (!message.hasAudio) {
+      markMessageAudioUnplayable(message);
+      return;
+    }
+    if (!message.hasDirectAudio && message.youtubeVideoId.trim().isNotEmpty) {
+      final vid = message.youtubeVideoId.trim();
+      YoutubeExplode? yt;
+      try {
+        yt = YoutubeExplode();
+        final manifest = await yt.videos.streamsClient
+            .getManifest(vid)
+            .timeout(const Duration(seconds: 6));
+        if (_disposed || requestId != _playRequestId) return;
+        if (manifest.audioOnly.isEmpty) {
+          markMessageAudioUnplayable(message);
+        }
+      } on VideoUnavailableException {
+        if (!_disposed && requestId == _playRequestId) {
+          markMessageAudioUnplayable(message);
+        }
+      } on VideoUnplayableException {
+        if (!_disposed && requestId == _playRequestId) {
+          markMessageAudioUnplayable(message);
+        }
+      } catch (_) {
+        // Ignore transient network errors so offline sermons are not hidden.
+      } finally {
+        yt?.close();
+      }
+      return;
+    }
+    if (message.hasDirectAudio && directCandidates.isNotEmpty) {
+      var sawNetworkError = false;
+      var checkedCount = 0;
+      var missingCount = 0;
+      final client = HttpClient();
+      try {
+        for (final raw in directCandidates) {
+          final uri = Uri.tryParse(raw.trim());
+          if (uri == null ||
+              (uri.scheme != 'http' && uri.scheme != 'https') ||
+              !uri.hasAuthority) {
+            missingCount++;
+            checkedCount++;
+            continue;
+          }
+          try {
+            final req =
+                await client.headUrl(uri).timeout(const Duration(seconds: 4));
+            final resp = await req.close().timeout(const Duration(seconds: 4));
+            await resp.drain<void>();
+            checkedCount++;
+            if (resp.statusCode == 404 ||
+                resp.statusCode == 410 ||
+                resp.statusCode == 403) {
+              missingCount++;
+            }
+          } on SocketException {
+            sawNetworkError = true;
+          } on TimeoutException {
+            sawNetworkError = true;
+          } catch (_) {
+            sawNetworkError = true;
+          }
+        }
+      } finally {
+        client.close(force: true);
+      }
+      if (!_disposed &&
+          requestId == _playRequestId &&
+          !sawNetworkError &&
+          checkedCount > 0 &&
+          missingCount == checkedCount) {
+        markMessageAudioUnplayable(message);
+      }
+    }
+  }
+
   double get progress =>
       _duration.inMilliseconds > 0 ? _position.inMilliseconds / _duration.inMilliseconds : 0.0;
 
@@ -218,43 +429,126 @@ class PlayerController extends ChangeNotifier {
     return null;
   }
 
-  Future<String?> _extractYoutubeAudioUrl(String videoId) async {
-    if (videoId.isEmpty) return null;
+  bool _isYouTubeUrlFresh(_CachedStreamUrls entry) {
+    if (entry.urls.isEmpty) return false;
+    final age = DateTime.now().difference(entry.fetchedAt);
+    if (age > const Duration(minutes: 25)) return false;
+    final firstUri = Uri.tryParse(entry.urls.first);
+    final expireStr = firstUri?.queryParameters['expire'];
+    if (expireStr != null) {
+      final expireSec = int.tryParse(expireStr);
+      if (expireSec != null) {
+        final expiry = DateTime.fromMillisecondsSinceEpoch(expireSec * 1000);
+        if (expiry.isBefore(DateTime.now().add(const Duration(minutes: 5)))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  Future<List<String>> _extractYoutubeAudioCandidates(
+    String videoId, {
+    bool forceRefresh = false,
+  }) async {
+    if (videoId.isEmpty) return const [];
     final dataSaver = storage?.getDataSaver() ?? false;
     final cacheKey = '${videoId}_$dataSaver';
-    if (_resolvedAudioUrls.containsKey(cacheKey)) {
-      return _resolvedAudioUrls[cacheKey];
+    if (!forceRefresh && _resolvedAudioUrls.containsKey(cacheKey)) {
+      final cached = _resolvedAudioUrls[cacheKey]!;
+      if (_isYouTubeUrlFresh(cached)) {
+        return cached.urls;
+      }
+      _resolvedAudioUrls.remove(cacheKey);
+    } else if (forceRefresh) {
+      _resolvedAudioUrls.remove(cacheKey);
     }
 
-    YoutubeExplode? yt;
-    try {
-      yt = YoutubeExplode();
-      final manifest = await yt.videos.streamsClient.getManifest(videoId);
-      if (manifest.audioOnly.isNotEmpty) {
-        final mp4Audio = manifest.audioOnly.where((s) => s.container == StreamContainer.mp4).toList();
-        final pool = mp4Audio.isNotEmpty ? mp4Audio : manifest.audioOnly.toList();
-        pool.sort((a, b) => a.bitrate.bitsPerSecond.compareTo(b.bitrate.bitsPerSecond));
-        final chosen = dataSaver ? pool.first : pool.last;
-        final url = chosen.url.toString();
-        _resolvedAudioUrls[cacheKey] = url;
-        return url;
+    final preferMp4Only = !kIsWeb && Platform.isIOS;
+    final clientsToTry = <List<YoutubeApiClient>?>[
+      null,
+      [YoutubeApiClient.android],
+      [YoutubeApiClient.mweb],
+    ];
+
+    for (final ytClients in clientsToTry) {
+      YoutubeExplode? yt;
+      try {
+        yt = YoutubeExplode();
+        final manifest = await yt.videos.streamsClient
+            .getManifest(videoId, ytClients: ytClients)
+            .timeout(const Duration(seconds: 10));
+
+        final orderedUrls = <String>[];
+        if (manifest.audioOnly.isNotEmpty) {
+          final mp4Audio = manifest.audioOnly
+              .where((s) => s.container == StreamContainer.mp4)
+              .toList()
+            ..sort((a, b) => a.bitrate.bitsPerSecond.compareTo(b.bitrate.bitsPerSecond));
+          final otherAudio = preferMp4Only
+              ? <AudioOnlyStreamInfo>[]
+              : (manifest.audioOnly
+                    .where((s) => s.container != StreamContainer.mp4)
+                    .toList()
+                  ..sort((a, b) => a.bitrate.bitsPerSecond.compareTo(b.bitrate.bitsPerSecond)));
+
+          final mp4Pool = dataSaver ? mp4Audio : mp4Audio.reversed.toList();
+          final otherPool = dataSaver ? otherAudio : otherAudio.reversed.toList();
+          for (final s in mp4Pool) {
+            orderedUrls.add(s.url.toString());
+          }
+          for (final s in otherPool) {
+            orderedUrls.add(s.url.toString());
+          }
+        }
+
+        if (orderedUrls.isEmpty && manifest.muxed.isNotEmpty) {
+          final muxedMp4 = manifest.muxed
+              .where((s) => s.container == StreamContainer.mp4)
+              .toList()
+            ..sort((a, b) => a.bitrate.bitsPerSecond.compareTo(b.bitrate.bitsPerSecond));
+          for (final s in muxedMp4) {
+            orderedUrls.add(s.url.toString());
+          }
+        }
+
+        if (orderedUrls.isNotEmpty) {
+          _resolvedAudioUrls[cacheKey] = _CachedStreamUrls(
+            urls: orderedUrls,
+            fetchedAt: DateTime.now(),
+          );
+          return orderedUrls;
+        }
+
+        final liveHls = await yt.videos.streamsClient
+            .getHttpLiveStreamUrl(VideoId(videoId))
+            .timeout(const Duration(seconds: 8));
+        if (liveHls.isNotEmpty) {
+          final urls = [liveHls];
+          _resolvedAudioUrls[cacheKey] = _CachedStreamUrls(
+            urls: urls,
+            fetchedAt: DateTime.now(),
+          );
+          return urls;
+        }
+      } catch (ytErr) {
+        debugPrint('YouTube audio extraction attempt failed: $ytErr');
+      } finally {
+        yt?.close();
       }
-      // Fallback for active live streams that expose HLS rather than audioOnly manifests
-      final liveHls = await yt.videos.streamsClient.getHttpLiveStreamUrl(VideoId(videoId));
-      if (liveHls.isNotEmpty) {
-        return liveHls;
-      }
-    } catch (ytErr) {
-      debugPrint('Could not extract YouTube audio stream: $ytErr');
-    } finally {
-      yt?.close();
     }
-    return null;
+    return const [];
+  }
+
+  void _invalidateYoutubeCache(String videoId) {
+    _resolvedAudioUrls.remove('${videoId}_true');
+    _resolvedAudioUrls.remove('${videoId}_false');
   }
 
   void _triggerPlay(AudioPlayer player, {int? requestId}) {
     try {
       final playFuture = player.play();
+      unawaited(PlaybackAudioSession.ensurePlaybackSession());
       unawaited(
         playFuture.catchError((Object error, StackTrace stack) {
           if (_disposed) return;
@@ -308,6 +602,11 @@ class PlayerController extends ChangeNotifier {
   Future<void> playMessage(Message message, {Duration? startPosition}) async {
     if (_disposed) return;
     final isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    if (_audioHandler == null && _audioHandlerInitializer != null) {
+      await ensureAudioHandler();
+      if (_disposed) return;
+    }
+
     final existingPlayer = _audioPlayer;
     final canFastResumeExisting =
         _currentMessage?.id == message.id &&
@@ -326,6 +625,12 @@ class PlayerController extends ChangeNotifier {
       _playbackDesired = true;
       _isPlaying = true;
       _isBuffering = false;
+      _audioHandler?.setNowPlaying(message, duration: _duration);
+      _syncHandlerState(
+        playing: true,
+        processingState: AudioProcessingState.ready,
+        position: _position,
+      );
       _startTicker();
       notifyListeners();
 
@@ -340,6 +645,11 @@ class PlayerController extends ChangeNotifier {
         if (_disposed || !_playbackDesired || requestId != _playRequestId) return;
         _triggerPlay(existingPlayer, requestId: requestId);
         _isPlaying = _playbackDesired;
+        _syncHandlerState(
+          playing: _isPlaying,
+          processingState: AudioProcessingState.ready,
+          position: _position,
+        );
         notifyListeners();
       }
       return;
@@ -361,7 +671,12 @@ class PlayerController extends ChangeNotifier {
     _playbackErrorMessage = null;
 
     storage?.setLastPlayedMessageId(message.id);
-    audioHandler?.setNowPlaying(message, duration: _duration);
+    _audioHandler?.setNowPlaying(message, duration: _duration);
+    _syncHandlerState(
+      playing: true,
+      processingState: AudioProcessingState.loading,
+      position: _position,
+    );
     notifyListeners();
 
     _startTicker();
@@ -393,7 +708,7 @@ class PlayerController extends ChangeNotifier {
         if (_disposed || requestId != _playRequestId) return;
 
         // 2. Try direct audioUrl / dataSaverAudioUrl first (honoring Data Saver & Quality settings),
-        // then fall back to YouTube audio extraction
+        // then fall back across extracted YouTube audio & muxed candidates.
         final dataSaver = storage?.getDataSaver() ?? false;
         final qualityPref =
             storage?.getListeningQuality() ?? AudioQualityPreference.saveData;
@@ -403,48 +718,47 @@ class PlayerController extends ChangeNotifier {
           bestQuality: bestQuality,
         );
 
-        if (!playedSuccessfully) {
-          final candidates = <String>[...directCandidates];
-          if (candidates.isEmpty && message.youtubeVideoId.isNotEmpty) {
-            final extracted = await _extractYoutubeAudioUrl(message.youtubeVideoId);
-            if (_disposed || requestId != _playRequestId) return;
-            if (extracted != null && extracted.isNotEmpty) {
-              candidates.add(extracted);
-            }
-          }
-
-          for (final url in candidates) {
-            if (_disposed || requestId != _playRequestId) return;
+        Future<bool> tryRemoteUrls(List<String> urls) async {
+          for (final url in urls) {
+            if (_disposed || requestId != _playRequestId) return false;
             try {
-              playedSuccessfully = await _startPlayerSource(
+              final ok = await _startPlayerSource(
                 player,
                 requestId: requestId,
                 loadSource: () => player.setUrl(url, initialPosition: initialPos),
               );
-              if (playedSuccessfully) break;
+              if (ok) return true;
             } catch (urlErr) {
               debugPrint('Audio playback error on remote URL ($url): $urlErr');
             }
           }
+          return false;
+        }
 
-          // If direct URL(s) failed (e.g. Mixlr offline) but youtubeVideoId exists, fall back to YouTube audio
-          if (!playedSuccessfully &&
-              directCandidates.isNotEmpty &&
-              message.youtubeVideoId.isNotEmpty &&
-              !_disposed &&
-              requestId == _playRequestId) {
-            final extracted = await _extractYoutubeAudioUrl(message.youtubeVideoId);
-            if (_disposed || requestId != _playRequestId) return;
-            if (extracted != null && extracted.isNotEmpty) {
-              try {
-                playedSuccessfully = await _startPlayerSource(
-                  player,
-                  requestId: requestId,
-                  loadSource: () =>
-                      player.setUrl(extracted, initialPosition: initialPos),
-                );
-              } catch (ytPlayErr) {
-                debugPrint('YouTube audio fallback error: $ytPlayErr');
+        if (!playedSuccessfully && directCandidates.isNotEmpty) {
+          playedSuccessfully = await tryRemoteUrls(directCandidates);
+        }
+
+        if (!playedSuccessfully &&
+            message.youtubeVideoId.isNotEmpty &&
+            !_disposed &&
+            requestId == _playRequestId) {
+          final ytCandidates =
+              await _extractYoutubeAudioCandidates(message.youtubeVideoId);
+          if (_disposed || requestId != _playRequestId) return;
+          if (ytCandidates.isNotEmpty) {
+            playedSuccessfully = await tryRemoteUrls(ytCandidates);
+            if (!playedSuccessfully &&
+                !_disposed &&
+                requestId == _playRequestId) {
+              _invalidateYoutubeCache(message.youtubeVideoId);
+              final refreshed = await _extractYoutubeAudioCandidates(
+                message.youtubeVideoId,
+                forceRefresh: true,
+              );
+              if (_disposed || requestId != _playRequestId) return;
+              if (refreshed.isNotEmpty) {
+                playedSuccessfully = await tryRemoteUrls(refreshed);
               }
             }
           }
@@ -456,6 +770,11 @@ class PlayerController extends ChangeNotifier {
           _isBuffering = false;
           _isPlaying = _playbackDesired;
           _playbackErrorMessage = null;
+          _syncHandlerState(
+            playing: _isPlaying,
+            processingState: AudioProcessingState.ready,
+            position: _position,
+          );
           notifyListeners();
         } else {
           _playbackDesired = false;
@@ -464,31 +783,92 @@ class PlayerController extends ChangeNotifier {
           _playbackErrorMessage = directCandidates.any((u) => u.contains('mixlr.com'))
               ? 'Live broadcast is currently offline. Mixlr will stream when church is on air.'
               : 'Audio stream could not be loaded. You can watch this video message directly or download on t.me/hofchurchng.';
+          _syncHandlerState(
+            playing: false,
+            processingState: AudioProcessingState.idle,
+          );
           notifyListeners();
+          if (!isTest && !directCandidates.any((u) => u.contains('mixlr.com'))) {
+            unawaited(
+              _confirmUnavailableAndMark(
+                message,
+                directCandidates,
+                requestId: requestId,
+              ),
+            );
+          }
         }
       } else {
         _isBuffering = false;
-        _isPlaying = isTest || message.hasAudio;
+        _isPlaying = message.hasAudio;
+        if (!message.hasAudio) {
+          _playbackDesired = false;
+          _playbackErrorMessage =
+              'Audio is not available for this message yet.';
+          markMessageAudioUnplayable(message);
+        }
+        _syncHandlerState(
+          playing: _isPlaying,
+          processingState: _isPlaying
+              ? AudioProcessingState.ready
+              : AudioProcessingState.idle,
+          position: _position,
+        );
         notifyListeners();
       }
     } catch (e) {
       if (_disposed || requestId != _playRequestId) return;
       debugPrint('Audio playback unexpected error: $e');
+      _playbackDesired = false;
       _isBuffering = false;
       _isPlaying = isTest;
+      _playbackErrorMessage ??=
+          'Audio stream could not be loaded. You can watch this video message directly or download on t.me/hofchurchng.';
+      _syncHandlerState(
+        playing: false,
+        processingState: AudioProcessingState.idle,
+      );
+      notifyListeners();
+    }
+  }
+
+  /// Synchronizes an external player position (e.g. VideoPlayerScreen pause/exit)
+  /// so MiniPlayer, HomeScreen, Continue Listening, and lock-screen position stay aligned.
+  void syncExternalPosition(String messageId, Duration externalPosition) {
+    if (_disposed || externalPosition <= Duration.zero) return;
+    storage?.saveResumePosition(messageId, externalPosition);
+    if (_currentMessage?.id == messageId && !_isPlaying) {
+      _position = _clampPosition(externalPosition, _duration);
+      _markPendingSeek(_position);
+      _syncHandlerState(
+        playing: false,
+        processingState: AudioProcessingState.ready,
+        position: _position,
+      );
       notifyListeners();
     }
   }
 
   Future<void> resume() async {
     if (_currentMessage == null || _disposed) return;
+    final player = _audioPlayer;
+    if (player != null &&
+        _playbackErrorMessage != null &&
+        player.processingState == ProcessingState.idle) {
+      await playMessage(_currentMessage!, startPosition: _position);
+      return;
+    }
     final requestId = ++_playRequestId;
     _playbackDesired = true;
     _isPlaying = true;
     _playbackErrorMessage = null;
+    _syncHandlerState(
+      playing: true,
+      processingState: AudioProcessingState.ready,
+      position: _position,
+    );
     _startTicker();
     notifyListeners();
-    final player = _audioPlayer;
     if (player == null) return;
     await PlaybackAudioSession.ensurePlaybackSession();
     if (_disposed || !_playbackDesired || requestId != _playRequestId) return;
@@ -502,6 +882,13 @@ class PlayerController extends ChangeNotifier {
     _isPlaying = false;
     _tickerTimer?.cancel();
     _saveCurrentPosition();
+    _syncHandlerState(
+      playing: false,
+      processingState: _currentMessage != null
+          ? AudioProcessingState.ready
+          : AudioProcessingState.idle,
+      position: _position,
+    );
     notifyListeners();
     try {
       await _audioPlayer?.pause();
@@ -526,6 +913,7 @@ class PlayerController extends ChangeNotifier {
     }
     _markPendingSeek(_position);
     _saveCurrentPosition();
+    _syncHandlerState(position: _position);
     notifyListeners();
     try {
       await _audioPlayer?.seek(_position);
@@ -542,6 +930,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> setSpeed(double newSpeed) async {
     _speed = newSpeed;
+    _syncHandlerState();
     notifyListeners();
     try {
       await _audioPlayer?.setSpeed(newSpeed);
@@ -566,6 +955,10 @@ class PlayerController extends ChangeNotifier {
     _isBuffering = false;
     _tickerTimer?.cancel();
     _saveCurrentPosition();
+    _syncHandlerState(
+      playing: false,
+      processingState: AudioProcessingState.idle,
+    );
     notifyListeners();
     try {
       await _audioPlayer?.stop();
@@ -595,6 +988,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void addToQueue(Message message) {
+    if (isMessageMarkedUnplayable(message)) return;
     _queue.add(message);
     notifyListeners();
   }
@@ -612,6 +1006,9 @@ class PlayerController extends ChangeNotifier {
   }
 
   void playNext() {
+    while (_queue.isNotEmpty && isMessageMarkedUnplayable(_queue.first)) {
+      _queue.removeAt(0);
+    }
     if (_queue.isNotEmpty) {
       final next = _queue.removeAt(0);
       playMessage(next);
@@ -622,29 +1019,31 @@ class PlayerController extends ChangeNotifier {
 
   void _startTicker() {
     _tickerTimer?.cancel();
+    final isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    // On real devices, progress comes from just_audio's native positionStream.
+    if (_audioPlayer != null && (!isTest || _hasInjectedAudioPlayer)) {
+      return;
+    }
     _tickerTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!_isPlaying || _currentMessage == null) {
         timer.cancel();
         return;
       }
 
-      final player = _audioPlayer;
-      if (player == null || !player.playing) {
-        final nextPos = _position + Duration(milliseconds: (1000 * _speed).round());
-        if (_duration > Duration.zero && nextPos >= _duration) {
-          _position = _duration;
-          _saveCurrentPosition();
-          if (_sleepTimer == SleepTimerOption.endOfMessage) {
-            _sleepTimer = SleepTimerOption.off;
-          }
-          playNext();
-        } else {
-          _position = nextPos;
-          if (_position.inSeconds % 5 == 0) {
-            _saveCurrentPosition();
-          }
-          notifyListeners();
+      final nextPos = _position + Duration(milliseconds: (1000 * _speed).round());
+      if (_duration > Duration.zero && nextPos >= _duration) {
+        _position = _duration;
+        _saveCurrentPosition();
+        if (_sleepTimer == SleepTimerOption.endOfMessage) {
+          _sleepTimer = SleepTimerOption.off;
         }
+        playNext();
+      } else {
+        _position = nextPos;
+        if (_position.inSeconds % 5 == 0) {
+          _saveCurrentPosition();
+        }
+        notifyListeners();
       }
     });
   }
@@ -666,7 +1065,7 @@ class PlayerController extends ChangeNotifier {
     _tickerTimer?.cancel();
     _sleepCountdownTimer?.cancel();
     _saveCurrentPosition();
-    audioHandler?.dispose();
+    _audioHandler?.dispose();
     _audioPlayer?.dispose();
     super.dispose();
   }

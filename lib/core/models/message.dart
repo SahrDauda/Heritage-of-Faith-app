@@ -47,10 +47,25 @@ class Message {
     return '$minutes min';
   }
 
-  bool get hasVideo => youtubeVideoId.isNotEmpty;
-  bool get hasDirectAudio => audioUrl.isNotEmpty || dataSaverAudioUrl.isNotEmpty;
-  bool get hasAudio =>
-      hasDirectAudio || youtubeVideoId.isNotEmpty;
+  bool get hasVideo => youtubeVideoId.trim().isNotEmpty;
+
+  static bool hasValidAudioUri(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return false;
+    final lower = trimmed.toLowerCase();
+    if (lower == 'null' || lower == 'none' || lower == 'undefined') {
+      return false;
+    }
+    if (trimmed.contains('://')) {
+      final parsed = Uri.tryParse(trimmed);
+      return parsed != null && parsed.hasAuthority && parsed.host.isNotEmpty;
+    }
+    return true;
+  }
+
+  bool get hasDirectAudio =>
+      hasValidAudioUri(audioUrl) || hasValidAudioUri(dataSaverAudioUrl);
+  bool get hasAudio => hasDirectAudio || youtubeVideoId.trim().isNotEmpty;
 
   /// True when [scriptureRef] holds an actual verse reference rather than a generic tag.
   bool get hasDisplayableScripture {

@@ -1,4 +1,4 @@
-package com.example.hofapp
+package com.jesus.hof
 
 import android.Manifest
 import android.app.AlarmManager
@@ -6,9 +6,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -21,14 +26,18 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     companion object {
         private const val CHANNEL_NAME = "com.hofchurch.app/notifications"
+        private const val MAPS_CHANNEL_NAME = "com.hofchurch.app/maps"
         private const val PREFS_NAME = "hof_scheduled_notifications"
         private const val KEY_IDS = "scheduled_ids"
         private const val KEY_PERMISSION_ASKED = "asked_notification_permission"
         private const val REQ_POST_NOTIFICATIONS = 9401
+        private const val REQ_LOCATION = 9402
     }
 
     private var notificationChannel: MethodChannel? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingLocationResult: MethodChannel.Result? = null
+    private var activeLocationListener: LocationListener? = null
     private var initialPayload: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +64,33 @@ class MainActivity : AudioServiceActivity() {
         notificationChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
         notificationChannel?.setMethodCallHandler { call, result ->
             handleNotificationCall(call, result)
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MAPS_CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isGoogleMapsConfigured" -> result.success(isGoogleMapsKeyConfigured())
+                    "getCurrentLocation" -> handleGetCurrentLocation(result)
+                    "openLocationSettings" -> result.success(openAppSettings())
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun isGoogleMapsKeyConfigured(): Boolean {
+        return try {
+            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getApplicationInfo(
+                    packageName,
+                    PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+            }
+            val raw = appInfo.metaData?.getString("com.google.android.geo.API_KEY")?.trim().orEmpty()
+            raw.isNotEmpty() && !raw.startsWith("YOUR_") && !raw.contains("\${") && raw != "null"
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -229,6 +265,176 @@ class MainActivity : AudioServiceActivity() {
             pendingPermissionResult = null
             return
         }
+        if (requestCode == REQ_LOCATION) {
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            val result = pendingLocationResult
+            pendingLocationResult = null
+            if (result != null) {
+                if (granted) {
+                    fetchAndroidDeviceLocation(result)
+                } else {
+                    result.error(
+                        "PERMISSION_DENIED",
+                        "Location permission denied. Enable in Settings or enter a starting landmark.",
+                        null
+                    )
+                }
+            }
+            return
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    private fun handleGetCurrentLocation(result: MethodChannel.Result) {
+        val hasFine = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasFine || hasCoarse) {
+            fetchAndroidDeviceLocation(result)
+            return
+        }
+
+        pendingLocationResult?.error(
+            "CANCELLED",
+            "Superseded by newer location request.",
+            null
+        )
+        pendingLocationResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ),
+            REQ_LOCATION
+        )
+    }
+
+    @Suppress("MissingPermission")
+    private fun fetchAndroidDeviceLocation(result: MethodChannel.Result) {
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providers = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER
+        )
+        val enabledProviders = providers.filter {
+            try {
+                locationManager.isProviderEnabled(it)
+            } catch (_: Exception) {
+                false
+            }
+        }
+        if (enabledProviders.isEmpty()) {
+            result.error(
+                "LOCATION_DISABLED",
+                "Turn on device location or enter your starting area.",
+                null
+            )
+            return
+        }
+
+        var freshest: Location? = null
+        val nowMillis = System.currentTimeMillis()
+        for (provider in enabledProviders) {
+            try {
+                val loc = locationManager.getLastKnownLocation(provider)
+                if (loc != null && (nowMillis - loc.time) < 120_000L) {
+                    if (freshest == null || loc.time > freshest.time) {
+                        freshest = loc
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        if (freshest != null) {
+            result.success(
+                mapOf(
+                    "latitude" to freshest.latitude,
+                    "longitude" to freshest.longitude
+                )
+            )
+            return
+        }
+
+        val handler = Handler(Looper.getMainLooper())
+        var completed = false
+
+        activeLocationListener?.let { old ->
+            try {
+                locationManager.removeUpdates(old)
+            } catch (_: Exception) {
+            }
+        }
+
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (completed) return
+                completed = true
+                handler.removeCallbacksAndMessages(null)
+                try {
+                    locationManager.removeUpdates(this)
+                } catch (_: Exception) {
+                }
+                activeLocationListener = null
+                result.success(
+                    mapOf(
+                        "latitude" to location.latitude,
+                        "longitude" to location.longitude
+                    )
+                )
+            }
+
+            override fun onProviderDisabled(provider: String) {}
+            override fun onProviderEnabled(provider: String) {}
+        }
+        activeLocationListener = listener
+
+        for (provider in enabledProviders) {
+            try {
+                locationManager.requestLocationUpdates(
+                    provider,
+                    0L,
+                    0f,
+                    listener,
+                    Looper.getMainLooper()
+                )
+            } catch (_: Exception) {
+            }
+        }
+
+        handler.postDelayed({
+            if (!completed) {
+                completed = true
+                try {
+                    locationManager.removeUpdates(listener)
+                } catch (_: Exception) {
+                }
+                activeLocationListener = null
+                result.error(
+                    "LOCATION_TIMEOUT",
+                    "Timed out waiting for GPS fix. Please type your starting landmark.",
+                    null
+                )
+            }
+        }, 12_000L)
+    }
+
+    private fun openAppSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }

@@ -52,6 +52,17 @@ abstract class AppColors {
 
   // Universal text on brand fills (white on brand or brandDark)
   static const Color white = Color(0xFFFFFFFF);
+
+  // Devotional flyer template tokens (matched to HOF Telegram flyers)
+  static const Color devotionalRegularPaper = Color(0xFFE9E4DE);
+  static const Color devotionalRegularPlum = Color(0xFF3A0C3A);
+  static const Color devotionalRegularHeaderScrim = Color(0xFF0A0614);
+  static const Color devotionalFortyDotPaper = Color(0xFFFBFBF1);
+  static const Color devotionalFortyDotBlue = Color(0xFF110B79);
+  static const Color devotionalFortyDotGold = Color(0xFFF6DC43);
+
+  // Splash studio canvas matched cleanly to hof_splash_logo.mp4 frame 0
+  static const Color splashStudioBg = Color(0xFFFDFEF9);
 }
 
 /// Custom ThemeExtension providing type-safe, theme-aware semantic color tokens.

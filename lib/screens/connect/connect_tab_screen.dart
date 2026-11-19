@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/constants/external_links.dart';
 import '../../core/models/centre.dart';
 import '../../core/models/event.dart';
 import '../../core/services/repositories/centres_repository.dart';
@@ -12,11 +13,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/phone_dialer.dart';
 import '../../widgets/common/hof_location_map.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
 import '../../widgets/dialogs/help_lines_sheet.dart';
 import 'centre_detail_screen.dart';
+import 'centre_directions_screen.dart';
 import 'event_detail_screen.dart';
 import 'locations_map_screen.dart';
 import 'testimony_form_screen.dart';
@@ -706,10 +709,11 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
                             ),
                           ),
                           onPressed: () {
-                            ExternalLinkSheet.show(
-                              context,
-                              url: centre.googleMapsDirectionsUrl,
-                              destinationName: '${centre.name} on Maps',
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    CentreDirectionsScreen(centre: centre),
+                              ),
                             );
                           },
                         ),
@@ -736,12 +740,7 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
                               if (centre.allPhones.length > 1) {
                                 HelpLinesSheet.show(context);
                               } else {
-                                ExternalLinkSheet.show(
-                                  context,
-                                  url:
-                                      'tel:${centre.phone.replaceAll(' ', '')}',
-                                  destinationName: centre.name,
-                                );
+                                PhoneDialer.call(context, centre.phone);
                               }
                             },
                           ),
@@ -1157,7 +1156,10 @@ class _ConnectTabScreenState extends State<ConnectTabScreen> {
                             icon: const Icon(LucideIcons.phoneCall, size: 16),
                             label: Text('Call Prayer Line', style: AppTypography.labelSmall(color: colors.brand)),
                             onPressed: () {
-                              ExternalLinkSheet.show(context, url: 'tel:+23412345678');
+                              PhoneDialer.call(
+                                context,
+                                ExternalLinks.supportPhone,
+                              );
                             },
                           ),
                         ),

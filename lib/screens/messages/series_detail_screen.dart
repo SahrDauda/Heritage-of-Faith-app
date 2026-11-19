@@ -94,47 +94,97 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     }
   }
 
-  List<Message> get _paginatedMessages =>
-      _messages.length <= _displayedPartsCount ? _messages : _messages.sublist(0, _displayedPartsCount);
+  bool _isMessageAudioPlayable(Message m) => AudioPlayability.isPlayable(
+        m,
+        repository: widget.messagesRepository,
+        playerController: widget.playerController,
+        downloadManager: widget.downloadManager,
+      );
 
-  bool get _hasMore => _messages.length > _displayedPartsCount;
+  List<Message> get _visibleMessages {
+    if (_displayMode == MessageDisplayMode.video) {
+      return _messages.where((m) => m.hasVideo).toList();
+    }
+    return _messages.where(_isMessageAudioPlayable).toList();
+  }
+
+  List<Message> get _paginatedMessages =>
+      _visibleMessages.length <= _displayedPartsCount
+          ? _visibleMessages
+          : _visibleMessages.sublist(0, _displayedPartsCount);
+
+  bool get _hasMore => _visibleMessages.length > _displayedPartsCount;
 
   void _playFromPartOne() {
-    if (_messages.isNotEmpty) {
-      // Sort by part number ascending
-      final sorted = List<Message>.from(_messages)..sort((a, b) => a.partNumber.compareTo(b.partNumber));
-      final first = sorted.first;
+    final source = _displayMode == MessageDisplayMode.audio
+        ? _visibleMessages
+        : (_visibleMessages.isNotEmpty ? _visibleMessages : _messages);
+    if (source.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _displayMode == MessageDisplayMode.audio
+                ? 'No playable audio messages are available in this series yet.'
+                : 'No messages available in this series yet.',
+            style: AppTypography.bodyMedium(color: AppColors.white),
+          ),
+          backgroundColor: AppColors.lightBrandDark,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
 
-      if (first.hasAudio) {
-        widget.playerController.playMessage(first);
-        // Enqueue subsequent parts
-        for (int i = 1; i < sorted.length; i++) {
+    // Sort by part number ascending
+    final sorted = List<Message>.from(source)
+      ..sort((a, b) => a.partNumber.compareTo(b.partNumber));
+    final first = sorted.first;
+
+    if (_isMessageAudioPlayable(first)) {
+      widget.playerController.playMessage(first);
+      // Enqueue remaining playable audio parts
+      for (int i = 1; i < sorted.length; i++) {
+        if (_isMessageAudioPlayable(sorted[i])) {
           widget.playerController.addToQueue(sorted[i]);
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Playing from Part 1. Remaining parts queued.', style: AppTypography.bodyMedium(color: AppColors.white)),
-            backgroundColor: widget.playerController.currentMessage != null ? Theme.of(context).colorScheme.primary : AppColors.lightBrandDark,
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      } else if (first.hasVideo) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => VideoPlayerScreen(
-              message: first,
-              playerController: widget.playerController,
-              downloadManager: widget.downloadManager,
-              messagesRepository: widget.messagesRepository,
-            ),
-          ),
-        );
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Playing from Part 1. Remaining parts queued.', style: AppTypography.bodyMedium(color: AppColors.white)),
+          backgroundColor: widget.playerController.currentMessage != null ? Theme.of(context).colorScheme.primary : AppColors.lightBrandDark,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else if (first.hasVideo) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VideoPlayerScreen(
+            message: first,
+            playerController: widget.playerController,
+            downloadManager: widget.downloadManager,
+            messagesRepository: widget.messagesRepository,
+          ),
+        ),
+      );
     }
   }
 
   void _downloadAll() {
-    for (final msg in _messages) {
+    final downloadable = _messages.where(_isMessageAudioPlayable).toList();
+    if (downloadable.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'No downloadable audio parts are available in this series yet.',
+            style: AppTypography.bodyMedium(color: AppColors.white),
+          ),
+          backgroundColor: AppColors.lightBrandDark,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    for (final msg in downloadable) {
       widget.downloadManager.startDownload(msg);
     }
     ScaffoldMessenger.of(context).showSnackBar(
@@ -353,13 +403,29 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
                         : const ShimmerMessageTile(),
                   ],
                 ),
-              ) else if (_messages.isEmpty)
+              ) else if (_visibleMessages.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.s32),
                 child: Center(
-                  child: Text(
-                    'No messages available in this series yet.',
-                    style: AppTypography.bodyMedium(color: colors.textMuted),
+                  child: Column(
+                    children: [
+                      Text(
+                        _displayMode == MessageDisplayMode.audio
+                            ? 'No playable audio messages in this series yet.'
+                            : 'No messages available in this series yet.',
+                        style: AppTypography.bodyMedium(color: colors.textMuted),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_displayMode == MessageDisplayMode.audio &&
+                          _messages.any((m) => m.hasVideo)) ...[
+                        const SizedBox(height: AppSpacing.s12),
+                        OutlinedButton(
+                          onPressed: () =>
+                              setState(() => _displayMode = MessageDisplayMode.video),
+                          child: const Text('Switch to Video'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               )

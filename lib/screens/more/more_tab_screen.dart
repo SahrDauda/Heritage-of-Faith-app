@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/models/app_notification.dart';
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
+import '../../core/services/notifications/hof_notification_service.dart';
 import '../../core/services/repositories/messages_repository.dart';
 import '../../core/services/repositories/mock/mock_repositories.dart';
 import '../../core/services/share/app_share.dart';
@@ -14,6 +16,8 @@ import '../../core/theme/app_typography.dart';
 import '../../widgets/common/hof_logo.dart';
 import '../../widgets/dialogs/help_lines_sheet.dart';
 import '../first_run/welcome_screen.dart';
+import '../notifications/notification_settings_screen.dart';
+import '../notifications/notifications_screen.dart';
 import 'about_church_screen.dart';
 import 'downloads_screen.dart';
 import 'give_screen.dart';
@@ -23,6 +27,8 @@ class MoreTabScreen extends StatefulWidget {
   final PlayerController? playerController;
   final MessagesRepository? messagesRepository;
   final LocalStorage? storage;
+  final HofNotificationService? notificationService;
+  final ValueChanged<AppNotification>? onNotificationSelected;
   final void Function(ThemeMode)? onThemeModeChanged;
 
   const MoreTabScreen({
@@ -31,6 +37,8 @@ class MoreTabScreen extends StatefulWidget {
     this.playerController,
     this.messagesRepository,
     this.storage,
+    this.notificationService,
+    this.onNotificationSelected,
     this.onThemeModeChanged,
   });
 
@@ -337,6 +345,17 @@ class _MoreTabScreenState extends State<MoreTabScreen> {
                     ),
                   ],
                 ),
+                const Divider(height: AppSpacing.s24),
+                // Notification Settings (shows active preferences & opens screen)
+                _buildNotificationSettingsRow(context, colors),
+                if (widget.notificationService != null) ...[
+                  const Divider(height: AppSpacing.s24),
+                  _buildNotificationsInboxRow(
+                    context,
+                    colors,
+                    widget.notificationService!,
+                  ),
+                ],
               ],
             ),
           ),
@@ -360,6 +379,153 @@ class _MoreTabScreenState extends State<MoreTabScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationSettingsRow(BuildContext context, HOFColors colors) {
+    final service = widget.notificationService;
+    void openSettings() {
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => NotificationSettingsScreen(
+                storage: widget.storage,
+                notificationService: service,
+                onNotificationSelected: widget.onNotificationSelected,
+                showInboxLink: service != null,
+              ),
+            ),
+          )
+          .then((_) {
+            if (mounted) setState(() {});
+          });
+    }
+
+    if (service == null) {
+      return _buildSettingsLinkRow(
+        colors: colors,
+        title: 'Notification Settings',
+        subtitle: HofNotificationService.formatPreferencesSummary(
+          widget.storage,
+        ),
+        onTap: openSettings,
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) => _buildSettingsLinkRow(
+        colors: colors,
+        title: 'Notification Settings',
+        subtitle: HofNotificationService.formatPreferencesSummary(
+          widget.storage,
+          service: service,
+        ),
+        onTap: openSettings,
+      ),
+    );
+  }
+
+  Widget _buildNotificationsInboxRow(
+    BuildContext context,
+    HOFColors colors,
+    HofNotificationService service,
+  ) {
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) {
+        final unread = service.unreadCount;
+        final total = service.notifications.length;
+        final subtitle = unread > 0
+            ? '$unread unread update${unread == 1 ? '' : 's'}'
+            : (total > 0
+                ? '$total notification${total == 1 ? '' : 's'}'
+                : 'View messages & service reminders');
+
+        return _buildSettingsLinkRow(
+          colors: colors,
+          title: 'Notifications',
+          subtitle: subtitle,
+          badgeCount: unread,
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => NotificationsScreen(
+                  notificationService: service,
+                  storage: widget.storage,
+                  onNotificationSelected: widget.onNotificationSelected,
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSettingsLinkRow({
+    required HOFColors colors,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    int badgeCount = 0,
+  }) {
+    return InkWell(
+      borderRadius: AppRadii.borderSm,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppSpacing.minTouchTarget,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.bodyMedium(
+                        color: colors.textPrimary,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: AppTypography.caption(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (badgeCount > 0) ...[
+                const SizedBox(width: AppSpacing.s8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s8,
+                    vertical: AppSpacing.s2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.error,
+                    borderRadius: AppRadii.borderFull,
+                  ),
+                  child: Text(
+                    badgeCount > 9 ? '9+' : '$badgeCount',
+                    style: AppTypography.labelSmall(
+                      color: AppColors.white,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: AppSpacing.s4),
+              Icon(LucideIcons.chevronRight, size: 18, color: colors.textMuted),
+            ],
+          ),
+        ),
       ),
     );
   }

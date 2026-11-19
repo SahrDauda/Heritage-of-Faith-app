@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+
 import '../../core/services/audio/player_controller.dart';
 import '../../core/services/connectivity/connectivity_service.dart';
 import '../../core/services/download/download_manager.dart';
@@ -18,13 +20,13 @@ import '../../core/services/repositories/posts_repository.dart';
 import '../../core/services/repositories/testimony_repository.dart';
 import '../../core/services/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_spacing.dart';
-import '../../core/theme/app_typography.dart';
 import '../../widgets/common/hof_logo.dart';
 import '../first_run/welcome_screen.dart';
 import '../shell/app_shell.dart';
 
 class SplashScreen extends StatefulWidget {
+  static const String splashVideoAsset = 'assets/videos/hof_splash_logo.mp4';
+
   final PlayerController playerController;
   final ConnectivityService connectivityService;
   final DownloadManager downloadManager;
@@ -39,6 +41,7 @@ class SplashScreen extends StatefulWidget {
   final LocalStorage? storage;
   final HofNotificationService? notificationService;
   final void Function(ThemeMode)? onThemeModeChanged;
+  final VideoPlayerController? preloadedVideoController;
   final bool forceOnboarding;
 
   const SplashScreen({
@@ -57,6 +60,7 @@ class SplashScreen extends StatefulWidget {
     this.storage,
     this.notificationService,
     this.onThemeModeChanged,
+    this.preloadedVideoController,
     this.forceOnboarding = false,
   });
 
@@ -64,14 +68,20 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-  late Animation<double> _scaleAnim;
-  VideoPlayerController? _preloadedVideoController;
-  bool _handedOffController = false;
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fallbackAnimController;
+  late final Animation<double> _fallbackFadeAnim;
+  late final Animation<double> _fallbackScaleAnim;
 
-  bool get _isTestEnv => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  VideoPlayerController? _splashVideoController;
+  Timer? _navigationTimer;
+  bool _isVideoReady = false;
+  bool _hasVideoFailed = false;
+  bool _hasNavigated = false;
+
+  bool get _isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   bool get _shouldShowOnboarding {
     if (widget.forceOnboarding) return true;
@@ -83,194 +93,222 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+    _fallbackAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 550),
     );
-
-    _fadeAnim = CurvedAnimation(
-      parent: _animController,
+    _fallbackFadeAnim = CurvedAnimation(
+      parent: _fallbackAnimController,
       curve: Curves.easeOut,
     );
-
-    _scaleAnim = Tween<double>(begin: 0.94, end: 1.0).animate(
+    _fallbackScaleAnim = Tween<double>(begin: 0.94, end: 1.0).animate(
       CurvedAnimation(
-        parent: _animController,
+        parent: _fallbackAnimController,
         curve: Curves.easeOutCubic,
       ),
     );
 
-    _animController.forward();
-    _prewarmVideoIfFirstRun();
-    _scheduleNavigation();
-  }
-
-  Future<void> _prewarmVideoIfFirstRun() async {
-    if (!_shouldShowOnboarding || _isTestEnv) return;
-    try {
-      final controller = VideoPlayerController.asset(
-        'assets/videos/hof_welcome_reel.mp4',
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    if (_isTestEnv) {
+      _fallbackAnimController.forward();
+      _navigationTimer = Timer(
+        const Duration(milliseconds: 1400),
+        _navigateNext,
       );
-      _preloadedVideoController = controller;
-      await controller.initialize();
-      await controller.setLooping(true);
-      await controller.setVolume(0.0);
-    } catch (e) {
-      debugPrint('Splash video pre-warm skipped: $e');
+    } else {
+      final preloaded = widget.preloadedVideoController;
+      if (preloaded != null && preloaded.value.isInitialized) {
+        _splashVideoController = preloaded;
+        preloaded.addListener(_onVideoTick);
+        _isVideoReady = true;
+        unawaited(preloaded.play());
+      } else {
+        _startSplashVideo();
+      }
+      // Safety ceiling beyond the 5.53s 1.0x animation so slow decoders never hang.
+      _navigationTimer = Timer(
+        const Duration(milliseconds: 6400),
+        _navigateNext,
+      );
     }
   }
 
-  void _scheduleNavigation() {
-    Timer(const Duration(milliseconds: 1400), () {
-      if (!mounted) return;
+  Future<void> _startSplashVideo() async {
+    try {
+      final controller = widget.preloadedVideoController ??
+          VideoPlayerController.asset(
+            SplashScreen.splashVideoAsset,
+            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+          );
+      _splashVideoController = controller;
+      controller.addListener(_onVideoTick);
 
-      final Widget nextScreen;
-      if (_shouldShowOnboarding) {
-        _handedOffController = true;
-        nextScreen = WelcomeScreen(
-          storage: widget.storage,
-          connectivityService: widget.connectivityService,
-          playerController: widget.playerController,
-          downloadManager: widget.downloadManager,
-          messagesRepository: widget.messagesRepository,
-          postsRepository: widget.postsRepository,
-          announcementsRepository: widget.announcementsRepository,
-          liveRepository: widget.liveRepository,
-          booksRepository: widget.booksRepository,
-          centresRepository: widget.centresRepository,
-          eventsRepository: widget.eventsRepository,
-          testimonyRepository: widget.testimonyRepository,
-          onThemeModeChanged: widget.onThemeModeChanged,
-          notificationService: widget.notificationService,
-          preloadedVideoController: _preloadedVideoController,
-        );
-      } else {
-        nextScreen = AppShell(
-          playerController: widget.playerController,
-          connectivityService: widget.connectivityService,
-          downloadManager: widget.downloadManager,
-          messagesRepository: widget.messagesRepository,
-          postsRepository: widget.postsRepository,
-          announcementsRepository: widget.announcementsRepository,
-          liveRepository: widget.liveRepository,
-          booksRepository: widget.booksRepository,
-          centresRepository: widget.centresRepository,
-          eventsRepository: widget.eventsRepository,
-          testimonyRepository: widget.testimonyRepository,
-          storage: widget.storage,
-          onThemeModeChanged: widget.onThemeModeChanged,
-          notificationService: widget.notificationService,
-        );
+      if (!controller.value.isInitialized) {
+        await controller.initialize();
+        await controller.setLooping(false);
+        await controller.setVolume(0.0);
       }
 
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 500),
-          pageBuilder: (context, animation, secondaryAnimation) => nextScreen,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-        ),
+      if (!mounted || _hasNavigated) {
+        controller.removeListener(_onVideoTick);
+        await controller.dispose();
+        return;
+      }
+
+      setState(() => _isVideoReady = true);
+      await controller.play();
+    } catch (e) {
+      debugPrint('Splash video unavailable, using static logo fallback: $e');
+      if (!mounted || _hasNavigated) return;
+      setState(() => _hasVideoFailed = true);
+      _fallbackAnimController.forward();
+      _navigationTimer?.cancel();
+      _navigationTimer = Timer(
+        const Duration(milliseconds: 1200),
+        _navigateNext,
       );
-    });
+    }
+  }
+
+  void _onVideoTick() {
+    if (_hasNavigated) return;
+    final value = _splashVideoController?.value;
+    if (value == null || !value.isInitialized) return;
+    final duration = value.duration;
+    if (duration > Duration.zero &&
+        value.position >= duration - const Duration(milliseconds: 50)) {
+      _navigateNext();
+    }
+  }
+
+  void _navigateNext() {
+    if (_hasNavigated || !mounted) return;
+    _hasNavigated = true;
+    _navigationTimer?.cancel();
+
+    // Release hardware decoder immediately before WelcomeScreen/AppShell mounts.
+    final controller = _splashVideoController;
+    _splashVideoController = null;
+    if (controller != null) {
+      controller.removeListener(_onVideoTick);
+      controller.dispose();
+    }
+
+    final Widget nextScreen;
+    if (_shouldShowOnboarding) {
+      nextScreen = WelcomeScreen(
+        storage: widget.storage,
+        connectivityService: widget.connectivityService,
+        playerController: widget.playerController,
+        downloadManager: widget.downloadManager,
+        messagesRepository: widget.messagesRepository,
+        postsRepository: widget.postsRepository,
+        announcementsRepository: widget.announcementsRepository,
+        liveRepository: widget.liveRepository,
+        booksRepository: widget.booksRepository,
+        centresRepository: widget.centresRepository,
+        eventsRepository: widget.eventsRepository,
+        testimonyRepository: widget.testimonyRepository,
+        onThemeModeChanged: widget.onThemeModeChanged,
+        notificationService: widget.notificationService,
+      );
+    } else {
+      nextScreen = AppShell(
+        playerController: widget.playerController,
+        connectivityService: widget.connectivityService,
+        downloadManager: widget.downloadManager,
+        messagesRepository: widget.messagesRepository,
+        postsRepository: widget.postsRepository,
+        announcementsRepository: widget.announcementsRepository,
+        liveRepository: widget.liveRepository,
+        booksRepository: widget.booksRepository,
+        centresRepository: widget.centresRepository,
+        eventsRepository: widget.eventsRepository,
+        testimonyRepository: widget.testimonyRepository,
+        storage: widget.storage,
+        onThemeModeChanged: widget.onThemeModeChanged,
+        notificationService: widget.notificationService,
+      );
+    }
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 450),
+        pageBuilder: (context, animation, secondaryAnimation) => nextScreen,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _animController.dispose();
-    if (!_handedOffController) {
-      _preloadedVideoController?.dispose();
-    }
+    _navigationTimer?.cancel();
+    _fallbackAnimController.dispose();
+    final controller = _splashVideoController;
+    _splashVideoController = null;
+    controller?.removeListener(_onVideoTick);
+    controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    const splashBg = AppColors.lightBrandDark;
+    const splashBg = AppColors.splashStudioBg;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
+      value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: splashBg,
-        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      child: Scaffold(
-        backgroundColor: splashBg,
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s24,
-                  vertical: AppSpacing.s16,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (constraints.maxHeight - AppSpacing.s32).clamp(0.0, double.infinity),
-                  ),
-                  child: Center(
-                    child: FadeTransition(
-                      opacity: _fadeAnim,
-                      child: ScaleTransition(
-                        scale: _scaleAnim,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            // Church Insignia Seal (fixed white on deep church navy)
-                            HofLogo(
-                              width: 140,
-                              height: 140,
-                              color: AppColors.white,
-                              fallbackBuilder: (_) => Container(
-                                width: 140,
-                                height: 140,
-                                decoration: BoxDecoration(
-                                  color: AppColors.white.withValues(alpha: 0.14),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.church,
-                                  color: AppColors.white,
-                                  size: 64,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.s24),
-
-                            // Apostolic Script Greeting (Strictly max 1 phrase per rules)
-                            Text(
-                              'Grace and Peace.',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.scriptMoment(color: AppColors.white),
-                            ),
-                            const SizedBox(height: AppSpacing.s8),
-
-                            // Church Title
-                            Text(
-                              'Heritage of Faith Church',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.titleLarge(color: AppColors.white),
-                            ),
-                            const SizedBox(height: 4),
-
-                            // Mandate Subtitle
-                            Text(
-                              'Raising Stronger Believers, Families, Local Churches',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.caption(color: AppColors.lightBrandTint),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _navigateNext,
+        child: Scaffold(
+          backgroundColor: splashBg,
+          body: _buildBody(),
         ),
       ),
     );
+  }
+
+  Widget _buildBody() {
+    final controller = _splashVideoController;
+    if (_isVideoReady && controller != null) {
+      final rawSize = controller.value.size;
+      final size = (rawSize.width > 0 && rawSize.height > 0)
+          ? rawSize
+          : const Size(720, 1280);
+      return SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: size.width,
+            height: size.height,
+            child: VideoPlayer(controller),
+          ),
+        ),
+      );
+    }
+
+    if (_hasVideoFailed || _isTestEnv) {
+      return Center(
+        child: FadeTransition(
+          opacity: _fallbackFadeAnim,
+          child: ScaleTransition(
+            scale: _fallbackScaleAnim,
+            child: HofLogo(
+              width: 170,
+              height: 170,
+              color: AppColors.lightBrandDark,
+              fallbackBuilder: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 }

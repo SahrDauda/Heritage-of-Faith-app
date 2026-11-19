@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 import 'core/services/audio/hof_audio_handler.dart';
 import 'core/services/audio/player_controller.dart';
 import 'core/services/connectivity/connectivity_service.dart';
@@ -35,29 +39,33 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   final storage = LocalStorage(prefs);
   final connectivityService = ConnectivityService();
-  final audioPlayer = AudioPlayer();
-  HOFAudioHandler? audioHandler;
-  try {
-    audioHandler = await AudioService.init<HOFAudioHandler>(
-      builder: () => HOFAudioHandler(audioPlayer),
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.example.hofapp.channel.audio',
-        androidNotificationChannelName: 'Heritage of Faith Audio',
-        androidNotificationChannelDescription: 'Sermon audio and live service playback',
-        notificationColor: AppColors.lightBrand,
-        androidNotificationOngoing: false,
-        androidStopForegroundOnPause: false,
-        fastForwardInterval: Duration(seconds: 15),
-        rewindInterval: Duration(seconds: 15),
-      ),
-    );
-  } catch (e) {
-    debugPrint('AudioService initialization skipped: $e');
+  final audioPlayer = AudioPlayer(useProxyForRequestHeaders: false);
+  Future<HOFAudioHandler?> initAudioHandler() async {
+    try {
+      return await AudioService.init<HOFAudioHandler>(
+        builder: () => HOFAudioHandler(audioPlayer),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.jesus.hof.channel.audio',
+          androidNotificationChannelName: 'Heritage of Faith Audio',
+          androidNotificationChannelDescription:
+              'Sermon audio and live service playback',
+          notificationColor: AppColors.lightBrand,
+          androidNotificationOngoing: false,
+          androidStopForegroundOnPause: false,
+          fastForwardInterval: Duration(seconds: 15),
+          rewindInterval: Duration(seconds: 15),
+        ),
+      );
+    } catch (e) {
+      debugPrint('AudioService initialization skipped: $e');
+      return null;
+    }
   }
+
   final playerController = PlayerController(
     storage: storage,
     audioPlayer: audioPlayer,
-    audioHandler: audioHandler,
+    audioHandlerInitializer: initAudioHandler,
   );
   final downloadManager = DownloadManager(storage: storage, connectivity: connectivityService);
   final messagesRepository = YouTubeMessagesRepository(storage: storage);
@@ -73,6 +81,7 @@ void main() async {
     announcementsRepository: announcementsRepository,
     postsRepository: postsRepository,
   );
+  final preloadedSplashController = await _prewarmSplashVideo();
 
   runApp(HOFApp(
     storage: storage,
@@ -86,7 +95,28 @@ void main() async {
     centresRepository: centresRepository,
     liveRepository: liveRepository,
     notificationService: notificationService,
+    preloadedSplashController: preloadedSplashController,
   ));
+}
+
+Future<VideoPlayerController?> _prewarmSplashVideo() async {
+  if (kIsWeb || Platform.environment.containsKey('FLUTTER_TEST')) {
+    return null;
+  }
+  final controller = VideoPlayerController.asset(
+    SplashScreen.splashVideoAsset,
+    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+  );
+  try {
+    await controller.initialize().timeout(const Duration(milliseconds: 700));
+    await controller.setLooping(false);
+    await controller.setVolume(0.0);
+    return controller;
+  } catch (e) {
+    debugPrint('Splash video pre-warm skipped: $e');
+    unawaited(controller.dispose());
+    return null;
+  }
 }
 
 class HOFApp extends StatefulWidget {
@@ -101,6 +131,7 @@ class HOFApp extends StatefulWidget {
   final CentresRepository? centresRepository;
   final LiveRepository liveRepository;
   final HofNotificationService? notificationService;
+  final VideoPlayerController? preloadedSplashController;
 
   const HOFApp({
     super.key,
@@ -115,6 +146,7 @@ class HOFApp extends StatefulWidget {
     this.centresRepository,
     required this.liveRepository,
     this.notificationService,
+    this.preloadedSplashController,
   });
 
   @override
@@ -128,6 +160,9 @@ class _HOFAppState extends State<HOFApp> {
   void initState() {
     super.initState();
     _themeMode = widget.storage.getThemeMode();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(widget.playerController.ensureAudioHandler());
+    });
   }
 
   void updateThemeMode(ThemeMode mode) {
@@ -161,6 +196,7 @@ class _HOFAppState extends State<HOFApp> {
             storage: widget.storage,
             notificationService: widget.notificationService,
             onThemeModeChanged: updateThemeMode,
+            preloadedVideoController: widget.preloadedSplashController,
           ),
         );
       },

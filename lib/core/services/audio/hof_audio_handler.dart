@@ -73,16 +73,47 @@ class HOFAudioHandler extends BaseAudioHandler with SeekHandler {
     final effectiveDuration = (duration != null && duration > Duration.zero)
         ? duration
         : (message.duration > Duration.zero ? message.duration : null);
+    final isLive = message.seriesId == 'live_service';
     mediaItem.add(
       MediaItem(
         id: message.id,
         album: 'Heritage of Faith Church',
         title: message.title,
         artist: message.speaker,
+        playable: true,
         duration: effectiveDuration,
         artUri: message.thumbnailUrl.isNotEmpty
             ? Uri.tryParse(message.thumbnailUrl)
             : null,
+        extras: <String, dynamic>{'isLive': isLive},
+      ),
+    );
+  }
+
+  /// Pushes an explicit [PlaybackState] snapshot so Android/iOS lock-screen
+  /// controls and progress bars reflect seeks, pauses, and speed immediately.
+  void syncPlaybackState({
+    bool? playing,
+    AudioProcessingState? processingState,
+    Duration? position,
+    Duration? bufferedPosition,
+    double? speed,
+  }) {
+    final mappedProcessing = const {
+      ProcessingState.idle: AudioProcessingState.idle,
+      ProcessingState.loading: AudioProcessingState.loading,
+      ProcessingState.buffering: AudioProcessingState.buffering,
+      ProcessingState.ready: AudioProcessingState.ready,
+      ProcessingState.completed: AudioProcessingState.completed,
+    }[_player.processingState]!;
+
+    playbackState.add(
+      _buildState(
+        playing: playing ?? _player.playing,
+        processingState: processingState ?? mappedProcessing,
+        position: position ?? _player.position,
+        bufferedPosition: bufferedPosition ?? _player.bufferedPosition,
+        speed: speed ?? _player.speed,
       ),
     );
   }
@@ -169,21 +200,8 @@ class HOFAudioHandler extends BaseAudioHandler with SeekHandler {
   }) {
     final effectivePlaying = playing ?? _player.playing;
     final effectiveProcessing = processingState ?? _player.processingState;
-    return PlaybackState(
-      controls: [
-        MediaControl.rewind,
-        if (effectivePlaying) MediaControl.pause else MediaControl.play,
-        MediaControl.stop,
-        MediaControl.fastForward,
-      ],
-      systemActions: const {
-        MediaAction.seek,
-        MediaAction.seekForward,
-        MediaAction.seekBackward,
-        MediaAction.playPause,
-        MediaAction.setSpeed,
-      },
-      androidCompactActionIndices: const [0, 1, 3],
+    return _buildState(
+      playing: effectivePlaying,
       processingState: const {
         ProcessingState.idle: AudioProcessingState.idle,
         ProcessingState.loading: AudioProcessingState.loading,
@@ -191,10 +209,46 @@ class HOFAudioHandler extends BaseAudioHandler with SeekHandler {
         ProcessingState.ready: AudioProcessingState.ready,
         ProcessingState.completed: AudioProcessingState.completed,
       }[effectiveProcessing]!,
-      playing: effectivePlaying,
-      updatePosition: _player.position,
+      position: _player.position,
       bufferedPosition: _player.bufferedPosition,
       speed: _player.speed,
+    );
+  }
+
+  PlaybackState _buildState({
+    required bool playing,
+    required AudioProcessingState processingState,
+    required Duration position,
+    required Duration bufferedPosition,
+    required double speed,
+  }) {
+    return PlaybackState(
+      controls: [
+        MediaControl.rewind,
+        if (playing) MediaControl.pause else MediaControl.play,
+        MediaControl.fastForward,
+        MediaControl.stop,
+      ],
+      systemActions: const {
+        MediaAction.play,
+        MediaAction.pause,
+        MediaAction.playPause,
+        MediaAction.stop,
+        MediaAction.seek,
+        MediaAction.seekForward,
+        MediaAction.seekBackward,
+        MediaAction.fastForward,
+        MediaAction.rewind,
+        MediaAction.setSpeed,
+        MediaAction.skipToNext,
+      },
+      androidCompactActionIndices: const [0, 1, 2],
+      processingState: processingState,
+      playing: playing,
+      updatePosition: position < Duration.zero ? Duration.zero : position,
+      bufferedPosition:
+          bufferedPosition < Duration.zero ? Duration.zero : bufferedPosition,
+      speed: speed,
       queueIndex: _lastQueueIndex,
     );
   }

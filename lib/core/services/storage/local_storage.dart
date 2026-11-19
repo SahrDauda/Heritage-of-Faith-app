@@ -74,6 +74,8 @@ class LocalStorage {
   static const String _keyRecordedReminderIds = 'recorded_reminder_ids_v1';
   static const String _keyNotificationPermissionAsked =
       'notification_permission_asked_v1';
+  static const String _keyNotifLiveFixV2Applied =
+      'notif_live_fix_v2_applied';
 
   bool getNotifyNewMessages() => _prefs.getBool(_keyNotifyNewMessages) ?? true;
   Future<bool> setNotifyNewMessages(bool val) => _prefs.setBool(_keyNotifyNewMessages, val);
@@ -108,6 +110,12 @@ class LocalStorage {
   String? getLastLiveAlertKey() => _prefs.getString(_keyLastLiveAlertKey);
   Future<bool> setLastLiveAlertKey(String key) =>
       _prefs.setString(_keyLastLiveAlertKey, key);
+  Future<bool> clearLastLiveAlertKey() => _prefs.remove(_keyLastLiveAlertKey);
+
+  bool hasNotifLiveFixV2Applied() =>
+      _prefs.getBool(_keyNotifLiveFixV2Applied) ?? false;
+  Future<bool> setNotifLiveFixV2Applied(bool applied) =>
+      _prefs.setBool(_keyNotifLiveFixV2Applied, applied);
 
   List<String> getRecordedReminderIds() =>
       _prefs.getStringList(_keyRecordedReminderIds) ?? const [];
@@ -132,9 +140,17 @@ class LocalStorage {
   static const String _keyOnboardingCompleted = 'onboarding_completed';
   static const String _keyLastPlayedMessageId = 'last_played_message_id';
   static const String _keyArticleTextScale = 'article_text_scale';
+  static const String _keyDevotionalPaperMode = 'devotional_paper_mode_v1';
 
   double getArticleTextScale() => _prefs.getDouble(_keyArticleTextScale) ?? 1.0;
   Future<bool> setArticleTextScale(double scale) => _prefs.setDouble(_keyArticleTextScale, scale);
+
+  /// `null` means follow app brightness (Telegram Paper in Light Mode, Night surface in Dark Mode).
+  bool? getDevotionalPaperMode() => _prefs.getBool(_keyDevotionalPaperMode);
+  Future<bool> setDevotionalPaperMode(bool? paperMode) {
+    if (paperMode == null) return _prefs.remove(_keyDevotionalPaperMode);
+    return _prefs.setBool(_keyDevotionalPaperMode, paperMode);
+  }
 
   bool isOnboardingCompleted() => _prefs.getBool(_keyOnboardingCompleted) ?? false;
   Future<bool> setOnboardingCompleted(bool completed) =>

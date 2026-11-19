@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hofapp/core/models/message.dart';
 import 'package:hofapp/core/models/playback_state.dart';
@@ -400,6 +401,68 @@ void main() {
         expect(fakePlayer.playCalls, 2);
         expect(controller.position, resumedVideoPos);
         expect(controller.isPlaying, isTrue);
+
+        controller.dispose();
+      },
+    );
+
+    test(
+      'HOFAudioHandler exposes lock-screen play, pause, rewind, fastForward, seek and syncs via PlayerController',
+      () async {
+        final fakePlayer = _FakeAudioPlayer();
+        final handler = HOFAudioHandler(fakePlayer);
+        final controller = PlayerController(
+          audioPlayer: fakePlayer,
+          audioHandlerInitializer: () async => handler,
+        );
+
+        await controller.playMessage(
+          testMessage1,
+          startPosition: const Duration(seconds: 30),
+        );
+        expect(controller.audioHandler, isNotNull);
+        expect(handler.mediaItem.value?.title, testMessage1.title);
+        expect(handler.playbackState.value.playing, isTrue);
+        expect(handler.playbackState.value.androidCompactActionIndices, [0, 1, 2]);
+        expect(
+          handler.playbackState.value.controls.map((c) => c.action),
+          [MediaAction.rewind, MediaAction.pause, MediaAction.fastForward, MediaAction.stop],
+        );
+        expect(
+          handler.playbackState.value.systemActions,
+          containsAll([
+            MediaAction.play,
+            MediaAction.pause,
+            MediaAction.playPause,
+            MediaAction.fastForward,
+            MediaAction.rewind,
+            MediaAction.seek,
+          ]),
+        );
+
+        await handler.fastForward();
+        expect(controller.position, const Duration(seconds: 45));
+        expect(handler.playbackState.value.updatePosition, const Duration(seconds: 45));
+
+        await handler.rewind();
+        expect(controller.position, const Duration(seconds: 30));
+        expect(handler.playbackState.value.updatePosition, const Duration(seconds: 30));
+
+        await handler.pause();
+        expect(controller.isPlaying, isFalse);
+        expect(handler.playbackState.value.playing, isFalse);
+
+        // External video pause/exit sync updates paused audio position and handler state
+        controller.syncExternalPosition(testMessage1.id, const Duration(minutes: 4, seconds: 10));
+        expect(controller.position, const Duration(minutes: 4, seconds: 10));
+        expect(
+          handler.playbackState.value.updatePosition,
+          const Duration(minutes: 4, seconds: 10),
+        );
+
+        await handler.play();
+        expect(controller.isPlaying, isTrue);
+        expect(handler.playbackState.value.playing, isTrue);
 
         controller.dispose();
       },

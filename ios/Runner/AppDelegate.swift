@@ -1,18 +1,43 @@
 import AVFoundation
+import CoreLocation
 import Flutter
+import GoogleMaps
 import UIKit
 import UserNotifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, CLLocationManagerDelegate {
   private static let reminderPrefix = "hof_reminder_"
   private var notificationChannel: FlutterMethodChannel?
   private var initialNotificationPayload: String?
+  private var locationManager: CLLocationManager?
+  private var pendingLocationResult: FlutterResult?
+  private var locationTimeoutTimer: Timer?
+
+  private static func resolvedGoogleMapsApiKey() -> String? {
+    let infoValue = Bundle.main.object(forInfoDictionaryKey: "GOOGLE_MAPS_API_KEY") as? String
+    let envValue = ProcessInfo.processInfo.environment["GOOGLE_MAPS_API_KEY"]
+    let raw = (infoValue?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+      ? infoValue!
+      : (envValue ?? "")
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.isEmpty ||
+      trimmed.hasPrefix("YOUR_") ||
+      trimmed.contains("$(") ||
+      trimmed == "null"
+    {
+      return nil
+    }
+    return trimmed
+  }
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if let mapsKey = Self.resolvedGoogleMapsApiKey() {
+      GMSServices.provideAPIKey(mapsKey)
+    }
     UNUserNotificationCenter.current().delegate = self
     configureAudioSessionForPlayback(activate: false)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -21,6 +46,33 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     configureAudioSessionForPlayback(activate: false)
+
+    if let mapsRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "HofMaps") {
+      let mapsChannel = FlutterMethodChannel(
+        name: "com.hofchurch.app/maps",
+        binaryMessenger: mapsRegistrar.messenger()
+      )
+      mapsChannel.setMethodCallHandler { [weak self] call, result in
+        switch call.method {
+        case "isGoogleMapsConfigured":
+          result(Self.resolvedGoogleMapsApiKey() != nil)
+        case "getCurrentLocation":
+          self?.handleGetCurrentLocation(result: result)
+        case "openLocationSettings":
+          DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+              UIApplication.shared.open(url, options: [:]) { opened in
+                result(opened)
+              }
+            } else {
+              result(false)
+            }
+          }
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
 
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HofAudioSession") {
       let audioChannel = FlutterMethodChannel(
@@ -229,9 +281,125 @@ import UserNotifications
       }
       if activate {
         try session.setActive(true)
+        DispatchQueue.main.async {
+          UIApplication.shared.beginReceivingRemoteControlEvents()
+        }
       }
     } catch {
       NSLog("HOF AVAudioSession setup failed: \(error.localizedDescription)")
     }
+  }
+
+  private func handleGetCurrentLocation(result: @escaping FlutterResult) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      if self.locationManager == nil {
+        let manager = CLLocationManager()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        self.locationManager = manager
+      }
+      guard let manager = self.locationManager else {
+        result(FlutterError(code: "LOCATION_UNAVAILABLE", message: "Location services unavailable.", details: nil))
+        return
+      }
+
+      if let previous = self.pendingLocationResult {
+        previous(FlutterError(code: "CANCELLED", message: "Superseded by newer location request.", details: nil))
+        self.pendingLocationResult = nil
+      }
+      self.locationTimeoutTimer?.invalidate()
+
+      switch manager.authorizationStatus {
+      case .denied, .restricted:
+        result(
+          FlutterError(
+            code: "PERMISSION_DENIED",
+            message: "Allow location access in Settings or enter a starting landmark.",
+            details: nil
+          )
+        )
+      case .notDetermined:
+        self.pendingLocationResult = result
+        self.startLocationTimeout()
+        manager.requestWhenInUseAuthorization()
+      case .authorizedWhenInUse, .authorizedAlways:
+        if let loc = manager.location,
+           loc.horizontalAccuracy >= 0,
+           Date().timeIntervalSince(loc.timestamp) < 120
+        {
+          result([
+            "latitude": loc.coordinate.latitude,
+            "longitude": loc.coordinate.longitude,
+          ])
+        } else {
+          self.pendingLocationResult = result
+          self.startLocationTimeout()
+          manager.requestLocation()
+        }
+      @unknown default:
+        result(FlutterError(code: "LOCATION_ERROR", message: "Unknown location authorization state.", details: nil))
+      }
+    }
+  }
+
+  private func startLocationTimeout() {
+    locationTimeoutTimer?.invalidate()
+    locationTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 12.0, repeats: false) { [weak self] _ in
+      guard let self = self, let pending = self.pendingLocationResult else { return }
+      self.pendingLocationResult = nil
+      pending(
+        FlutterError(
+          code: "LOCATION_TIMEOUT",
+          message: "Timed out waiting for GPS fix. Please enter your starting area instead.",
+          details: nil
+        )
+      )
+    }
+  }
+
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    guard let pending = pendingLocationResult else { return }
+    switch manager.authorizationStatus {
+    case .authorizedWhenInUse, .authorizedAlways:
+      manager.requestLocation()
+    case .denied, .restricted:
+      locationTimeoutTimer?.invalidate()
+      pendingLocationResult = nil
+      pending(
+        FlutterError(
+          code: "PERMISSION_DENIED",
+          message: "Location permission denied. Enable in Settings or type your starting area.",
+          details: nil
+        )
+      )
+    case .notDetermined:
+      break
+    @unknown default:
+      break
+    }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    guard let pending = pendingLocationResult, let loc = locations.last else { return }
+    locationTimeoutTimer?.invalidate()
+    pendingLocationResult = nil
+    pending([
+      "latitude": loc.coordinate.latitude,
+      "longitude": loc.coordinate.longitude,
+    ])
+  }
+
+  func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    guard let pending = pendingLocationResult else { return }
+    locationTimeoutTimer?.invalidate()
+    pendingLocationResult = nil
+    pending(
+      FlutterError(
+        code: "LOCATION_ERROR",
+        message: error.localizedDescription,
+        details: nil
+      )
+    )
   }
 }

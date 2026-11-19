@@ -55,8 +55,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('RECENT SERIES'), findsOneWidget);
 
-      // Tap Read tab
+      // Tap Read tab (opens on Devotionals and switches to Articles)
       await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
+      expect(find.text('Devotionals'), findsOneWidget);
+      await tester.tap(find.text('Articles'));
       await tester.pumpAndSettle();
       expect(find.text('FEATURED ARTICLE'), findsOneWidget);
 
@@ -176,7 +179,7 @@ void main() {
       expect(find.text('Opens in your browser'), findsNothing);
     });
 
-    testWidgets('AppBar bell opens NotificationSettingsSheet and persists preference changes', (tester) async {
+    testWidgets('AppBar bell opens NotificationsScreen and NotificationSettingsScreen persists preference changes', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final storage = LocalStorage(prefs);
@@ -209,7 +212,14 @@ void main() {
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Notification Preferences'), findsOneWidget);
+      // Opens dedicated NotificationsScreen with quick link to Notification Settings
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.byTooltip('Notification Settings'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Notification Settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('NOTIFICATION PREFERENCES'), findsOneWidget);
       expect(storage.getNotifyBlogPosts(), isFalse);
       expect(storage.getNotifyLiveServices(), isTrue);
 
@@ -220,10 +230,16 @@ void main() {
       await tester.tap(find.text('Live Services'));
       await tester.pumpAndSettle();
       expect(storage.getNotifyLiveServices(), isFalse);
+      expect(find.text('3 of 4 on'), findsOneWidget);
 
-      await tester.tap(find.text('Done'));
+      // Navigate back to NotificationsScreen and re-open Notification Settings
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Notification Preferences'), findsNothing);
+      expect(find.text('Notifications'), findsOneWidget);
+      await tester.tap(find.text('Notification Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Devotional Blog Articles'), findsOneWidget);
+      expect(storage.getNotifyBlogPosts(), isTrue);
 
       playerController.dispose();
       connectivityService.dispose();
@@ -231,7 +247,7 @@ void main() {
     });
 
     testWidgets(
-      'Notification bell badge, inbox list, active banner, and zero 320px/130% overflow',
+      'Notification bell badge, NotificationsScreen inbox, active banner, and zero 320px/130% overflow',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -318,17 +334,15 @@ void main() {
         // Unread badge remains until opened or marked read
         expect(find.text('1'), findsOneWidget);
 
-        // Tap Bell -> Notification inbox renders ask-permission prompt, notification item & preferences at 320px/1.3x
+        // Tap Bell -> Dedicated NotificationsScreen renders permission prompt, full item & compact filter pills at 320px/1.3x
         await tester.tap(find.byTooltip('Notifications'));
         await tester.pumpAndSettle();
         expect(find.text('Notifications'), findsOneWidget);
-        expect(
-          find.text('RECEIVE NOTIFICATIONS?'),
-          findsOneWidget,
-        );
+        expect(find.text('RECEIVE NOTIFICATIONS?'), findsOneWidget);
         expect(find.text('Allow'), findsOneWidget);
+        expect(find.byTooltip('Notification Settings'), findsOneWidget);
 
-        // Tap Allow -> transitions to denied -> Phone Settings, then opens settings to enable Phone on
+        // Tap Allow -> transitions to denied -> Phone Settings, then opens settings to enable Phone alerts
         await tester.tap(find.text('Allow'));
         await tester.pumpAndSettle();
         expect(find.text('Phone Settings'), findsOneWidget);
@@ -336,18 +350,161 @@ void main() {
         await tester.tap(find.text('Phone Settings'));
         await tester.pumpAndSettle();
         expect(bridge.openSettingsCalls, 1);
-        expect(find.text('Phone on'), findsOneWidget);
+        expect(find.text('RECEIVE NOTIFICATIONS?'), findsNothing);
 
         expect(find.text('New Message Posted'), findsOneWidget);
+        expect(
+          find.text('Walking In Divine Persuasion • Rev. Peter Alabi'),
+          findsOneWidget,
+        );
         expect(find.text('Mark all read'), findsOneWidget);
-        expect(find.text('Notification Preferences'), findsOneWidget);
 
-        // Mark all read clears unread count badge
+        // Verify filter pills hug their text compactly rather than stretching full width
+        final allPillBox = tester.getSize(find.text('All (1)'));
+        expect(allPillBox.width, lessThan(150));
+
+        // Filter to Unread and back to All cleanly
+        await tester.tap(find.text('Unread (1)'));
+        await tester.pumpAndSettle();
+        expect(find.text('New Message Posted'), findsOneWidget);
+
+        // Mark all read clears unread badge & filter count
         await tester.tap(find.text('Mark all read'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Done'));
+        expect(find.text('You are all caught up'), findsOneWidget);
+        await tester.ensureVisible(find.text('Show All'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show All'));
+        await tester.pumpAndSettle();
+        expect(find.text('New Message Posted'), findsOneWidget);
+
+        // Open NotificationSettingsScreen from AppBar settings button
+        await tester.tap(find.byTooltip('Notification Settings'));
+        await tester.pumpAndSettle();
+        expect(find.text('NOTIFICATION PREFERENCES'), findsOneWidget);
+        expect(find.text('PHONE ALERTS ON'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('CURRENT SUMMARY'),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.text('CURRENT SUMMARY'), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         expect(find.text('1'), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        notificationService.dispose();
+        playerController.dispose();
+        connectivityService.dispose();
+        downloadManager.dispose();
+      },
+    );
+
+    testWidgets(
+      'More tab shows Notification Settings with preference summary and opens NotificationSettingsScreen in dark mode at 320px/1.3x',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final storage = LocalStorage(prefs);
+
+        final playerController = PlayerController(storage: storage);
+        final connectivityService = ConnectivityService();
+        final downloadManager = DownloadManager(storage: storage);
+        final messagesRepo = MockMessagesRepository();
+        final postsRepo = MockPostsRepository();
+        final announcementsRepo = MockAnnouncementsRepository();
+        final liveRepo = MockLiveRepository();
+        final bridge = _RecordingNotificationBridge()
+          ..status = OsNotificationPermissionStatus.granted;
+
+        final notificationService = HofNotificationService(
+          storage: storage,
+          bridge: bridge,
+          messagesRepository: messagesRepo,
+          liveRepository: liveRepo,
+          announcementsRepository: announcementsRepo,
+          postsRepository: postsRepo,
+          enablePeriodicTimer: false,
+        );
+        await tester.runAsync(() async {
+          await notificationService.initialize();
+        });
+
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: AppShell(
+                playerController: playerController,
+                connectivityService: connectivityService,
+                downloadManager: downloadManager,
+                messagesRepository: messagesRepo,
+                postsRepository: postsRepo,
+                announcementsRepository: announcementsRepo,
+                liveRepository: liveRepo,
+                storage: storage,
+                notificationService: notificationService,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Switch to More tab
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+
+        final settingsRow = find.text('Notification Settings');
+        await tester.scrollUntilVisible(
+          settingsRow,
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.ensureVisible(settingsRow);
+        await tester.pumpAndSettle();
+        expect(settingsRow, findsOneWidget);
+        expect(
+          find.text('Phone on • Live Services, Messages, 40 DOT & Events'),
+          findsOneWidget,
+        );
+
+        await tester.tap(settingsRow);
+        await tester.pumpAndSettle();
+
+        expect(find.text('NOTIFICATION PREFERENCES'), findsOneWidget);
+        final blogToggle = find.text('Devotional Blog Articles');
+        await tester.scrollUntilVisible(
+          blogToggle,
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.ensureVisible(blogToggle);
+        await tester.pumpAndSettle();
+        await tester.tap(blogToggle);
+        await tester.pumpAndSettle();
+        expect(storage.getNotifyBlogPosts(), isTrue);
+
+        // Return to More tab and verify summary reflects updated Blog preference
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Phone on • Live Services, Messages, 40 DOT & Events, Blog',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
 
         notificationService.dispose();
         playerController.dispose();

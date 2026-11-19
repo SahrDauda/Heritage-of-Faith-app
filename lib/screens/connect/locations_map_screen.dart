@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/models/centre.dart';
+import '../../core/services/maps/hof_directions_service.dart';
 import '../../core/services/share/app_share.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../widgets/common/hof_location_map.dart';
-import '../../widgets/dialogs/external_link_sheet.dart';
 import 'centre_detail_screen.dart';
+import 'centre_directions_screen.dart';
 
 /// Full-screen interactive in-app map of HOF Faith Factories, House Churches,
 /// and Noteworthy Venues with region jump chips and selected venue actions.
 class LocationsMapScreen extends StatefulWidget {
   final List<Centre> centres;
   final Centre? initialCentre;
+  final List<LatLng> routePoints;
+  final RouteOrigin? originPoint;
 
   const LocationsMapScreen({
     super.key,
     required this.centres,
     this.initialCentre,
+    this.routePoints = const [],
+    this.originPoint,
   });
 
   @override
@@ -131,11 +137,17 @@ class _LocationsMapScreenState extends State<LocationsMapScreen> {
                 child: HofLocationMap(
                   centres: widget.centres,
                   selectedCentre: selected,
-                  initialLatitude: _cameraLat,
-                  initialLongitude: _cameraLon,
+                  initialLatitude: (widget.routePoints.length >= 2 && _focusTick == 0)
+                      ? null
+                      : _cameraLat,
+                  initialLongitude: (widget.routePoints.length >= 2 && _focusTick == 0)
+                      ? null
+                      : _cameraLon,
                   initialZoom: _cameraZoom,
                   recenterOnSelection: false,
                   focusTick: _focusTick,
+                  routePoints: widget.routePoints,
+                  originPoint: widget.originPoint,
                   onSelectCentre: _selectCentre,
                 ),
               ),
@@ -223,10 +235,11 @@ class _LocationsMapScreenState extends State<LocationsMapScreen> {
                                   ),
                                 ),
                                 onPressed: () {
-                                  ExternalLinkSheet.show(
-                                    context,
-                                    url: selected.googleMapsDirectionsUrl,
-                                    destinationName: '${selected.name} on Maps',
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          CentreDirectionsScreen(centre: selected),
+                                    ),
                                   );
                                 },
                               ),

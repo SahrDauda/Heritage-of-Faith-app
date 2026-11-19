@@ -51,3 +51,7 @@ app.*.map.json
 /assets/telegram/
 __pycache__/
 
+# Local Google Maps API keys & environment secrets
+/ios/Flutter/Maps.xcconfig
+.env*
+

@@ -49,8 +49,14 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
   Future<void> _loadNextInSeries() async {
     final list = await widget.messagesRepository.getMessagesForSeries(widget.message.seriesId);
     if (mounted) {
+      final filtered = AudioPlayability.filterPlayable(
+        list.where((m) => m.id != widget.message.id),
+        repository: widget.messagesRepository,
+        playerController: widget.playerController,
+        downloadManager: widget.downloadManager,
+      ).take(3).toList();
       setState(() {
-        _nextInSeries = list.where((m) => m.id != widget.message.id).take(3).toList();
+        _nextInSeries = filtered;
       });
     }
   }
@@ -124,9 +130,18 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 16:9 Artwork/Video Preview Banner (Tapping plays video if video message, or audio if audio)
+            // 16:9 Artwork/Video Preview Banner (Tapping plays video if video message, or playable audio)
             GestureDetector(
-              onTap: widget.message.hasVideo ? _playVideo : _playAudio,
+              onTap: widget.message.hasVideo
+                  ? _playVideo
+                  : (AudioPlayability.isPlayable(
+                      widget.message,
+                      repository: widget.messagesRepository,
+                      playerController: widget.playerController,
+                      downloadManager: widget.downloadManager,
+                    )
+                      ? _playAudio
+                      : null),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
                 child: Stack(
@@ -151,7 +166,16 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                         child: IconButton(
                           icon: const Icon(LucideIcons.play, color: AppColors.white, size: 28),
                           tooltip: widget.message.hasVideo ? 'Watch Video' : 'Play Audio',
-                          onPressed: widget.message.hasVideo ? _playVideo : _playAudio,
+                          onPressed: widget.message.hasVideo
+                              ? _playVideo
+                              : (AudioPlayability.isPlayable(
+                                  widget.message,
+                                  repository: widget.messagesRepository,
+                                  playerController: widget.playerController,
+                                  downloadManager: widget.downloadManager,
+                                )
+                                  ? _playAudio
+                                  : null),
                         ),
                       ),
                     ),
@@ -206,9 +230,13 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                           children: [
                             Icon(LucideIcons.bookOpen, size: 16, color: colors.brand),
                             const SizedBox(width: 6),
-                            Text(
-                              '${widget.message.scriptureRef} ${widget.message.scriptureTranslation}',
-                              style: AppTypography.labelMedium(color: colors.brand),
+                            Flexible(
+                              child: Text(
+                                '${widget.message.scriptureRef} ${widget.message.scriptureTranslation}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.labelMedium(color: colors.brand),
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Icon(LucideIcons.chevronRight, size: 14, color: colors.brand),
@@ -218,63 +246,80 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.s16),
-                  // Media Actions: Watch Video AND Listen Audio available for every title
-                  if (widget.message.hasVideo) ...[
-                    Wrap(
-                      spacing: AppSpacing.s8,
-                      runSpacing: AppSpacing.s8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(48, AppSpacing.minTouchTarget),
-                          ),
-                          onPressed: _playVideo,
-                          icon: const Icon(LucideIcons.playSquare, size: 18, color: AppColors.white),
-                          label: Text(
-                            'Watch Video',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelLarge(color: AppColors.white),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, AppSpacing.minTouchTarget),
-                          ),
-                          onPressed: _playAudio,
-                          icon: Icon(LucideIcons.headphones, size: 18, color: colors.brand),
-                          label: Text(
-                            'Listen Audio',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelLarge(color: colors.brand),
-                          ),
-                        ),
-                        DownloadButton(
-                          message: widget.message,
-                          downloadManager: widget.downloadManager,
-                        ),
-                      ],
-                    ),
-                  ] else ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _playAudio,
-                            icon: const Icon(LucideIcons.headphones, size: 18, color: AppColors.white),
-                            label: Text('Listen Audio', style: AppTypography.labelLarge(color: AppColors.white)),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.s12),
-                        DownloadButton(
-                          message: widget.message,
-                          downloadManager: widget.downloadManager,
-                        ),
-                      ],
-                    ),
-                  ],
+                  ListenableBuilder(
+                    listenable: widget.playerController,
+                    builder: (context, _) {
+                      final canListenAudio = AudioPlayability.isPlayable(
+                        widget.message,
+                        repository: widget.messagesRepository,
+                        playerController: widget.playerController,
+                        downloadManager: widget.downloadManager,
+                      );
+                      if (widget.message.hasVideo) {
+                        return Wrap(
+                          spacing: AppSpacing.s8,
+                          runSpacing: AppSpacing.s8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                              ),
+                              onPressed: _playVideo,
+                              icon: const Icon(LucideIcons.playSquare, size: 18, color: AppColors.white),
+                              label: Text(
+                                'Watch Video',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.labelLarge(color: AppColors.white),
+                              ),
+                            ),
+                            if (canListenAudio) ...[
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(48, AppSpacing.minTouchTarget),
+                                ),
+                                onPressed: _playAudio,
+                                icon: Icon(LucideIcons.headphones, size: 18, color: colors.brand),
+                                label: Text(
+                                  'Listen Audio',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.labelLarge(color: colors.brand),
+                                ),
+                              ),
+                              DownloadButton(
+                                message: widget.message,
+                                downloadManager: widget.downloadManager,
+                              ),
+                            ],
+                          ],
+                        );
+                      }
+                      if (canListenAudio) {
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: _playAudio,
+                                icon: const Icon(LucideIcons.headphones, size: 18, color: AppColors.white),
+                                label: Text('Listen Audio', style: AppTypography.labelLarge(color: AppColors.white)),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.s12),
+                            DownloadButton(
+                              message: widget.message,
+                              downloadManager: widget.downloadManager,
+                            ),
+                          ],
+                        );
+                      }
+                      return Text(
+                        'Audio is not available for this message yet.',
+                        style: AppTypography.bodyMedium(color: colors.textMuted),
+                      );
+                    },
+                  ),
                   const SizedBox(height: AppSpacing.s8),
                   // Dedicated Mixlr Stream Channel Link per pastoral staff request
                   SizedBox(
@@ -293,6 +338,8 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                       icon: Icon(LucideIcons.radio, size: 16, color: colors.brand),
                       label: Text(
                         'Listen on HOF Mixlr Channel',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.labelMedium(color: colors.brand),
                       ),
                     ),
@@ -341,6 +388,7 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                         displayMode: MessageDisplayMode.audio,
                         playerController: widget.playerController,
                         downloadManager: widget.downloadManager,
+                        messagesRepository: widget.messagesRepository,
                         onTap: () {
                           Navigator.of(context).pushReplacement(
                             MaterialPageRoute(

@@ -1,0 +1,3 @@
+// Copy this file to Maps.xcconfig (gitignored) and paste your iOS Google Maps API key:
+// GOOGLE_MAPS_API_KEY = AIza...
+GOOGLE_MAPS_API_KEY =

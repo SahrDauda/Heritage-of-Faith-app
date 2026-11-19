@@ -586,6 +586,43 @@ void main() {
         controller.dispose();
       },
     );
+
+    testWidgets(
+      'VideoPlayerScreen switches to full-bleed landscape stage on phone landscape orientation without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 390);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final playerController = PlayerController();
+        final downloadManager = DownloadManager();
+        final videoMsg = MockDataSeed.messagesList.firstWhere((m) => m.hasVideo);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: VideoPlayerScreen(
+              message: videoMsg,
+              playerController: playerController,
+              downloadManager: downloadManager,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppBar), findsNothing);
+        final hud = tester.widget<InCardMediaPlayer>(
+          find.byType(InCardMediaPlayer),
+        );
+        expect(hud.expandToFill, isTrue);
+        expect(find.byTooltip('Exit Full Screen'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        playerController.dispose();
+        downloadManager.dispose();
+      },
+    );
   });
 }
 

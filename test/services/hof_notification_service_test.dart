@@ -1,11 +1,16 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hofapp/core/models/announcement.dart';
+import 'package:hofapp/core/models/app_notification.dart';
 import 'package:hofapp/core/models/live_status.dart';
 import 'package:hofapp/core/models/message.dart';
 import 'package:hofapp/core/models/post.dart';
+import 'package:hofapp/core/services/api/dio_client.dart';
 import 'package:hofapp/core/services/notifications/device_notification_bridge.dart';
 import 'package:hofapp/core/services/notifications/hof_notification_service.dart';
 import 'package:hofapp/core/services/repositories/mock/mock_repositories.dart';
+import 'package:hofapp/core/services/repositories/real_live_repository.dart';
 import 'package:hofapp/core/services/storage/local_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -419,5 +424,145 @@ void main() {
         service.dispose();
       },
     );
+
+    test(
+      'removeNotification, clearAllNotifications, and formatPreferencesSummary work correctly',
+      () async {
+        final service = HofNotificationService(
+          storage: storage,
+          bridge: bridge,
+          messagesRepository: messagesRepo,
+          nowProvider: () => DateTime.utc(2026, 11, 15, 7, 35),
+          enablePeriodicTimer: false,
+        );
+
+        await service.initialize();
+        expect(service.notifications.length, greaterThanOrEqualTo(1));
+
+        final firstId = service.notifications.first.id;
+        service.removeNotification(firstId);
+        expect(service.notifications.any((n) => n.id == firstId), isFalse);
+
+        service.clearAllNotifications();
+        expect(service.notifications, isEmpty);
+        expect(storage.getNotificationsJson(), '[]');
+
+        await storage.setNotifyBlogPosts(true);
+        await storage.setNotifyCampMeeting(false);
+        final summary = HofNotificationService.formatPreferencesSummary(
+          storage,
+          service: service,
+        );
+        expect(summary, contains('Live Services'));
+        expect(summary, contains('Messages'));
+        expect(summary, contains('Blog'));
+        expect(summary, isNot(contains('40 DOT & Events')));
+
+        service.dispose();
+      },
+    );
+
+    test(
+      'RealLiveRepository ignores upcoming YouTube streams and pre-fix false live alerts are sanitized once',
+      () async {
+        // 1. Scheduled upcoming stream with `"status":"LIVE"` sidebar artifact must NOT count as live
+        final upcomingClient = _FakeLiveDioClient(
+          mixlrResponse: {'is_live': false, 'broadcast_ids': []},
+          youtubeLiveHtml:
+              '<html>"status":"LIVE_STREAM_OFFLINE" "isUpcoming":true "status":"LIVE"</html>',
+          youtubeRssXml:
+              '<feed><title>HoFChurchGlobal</title><entry><yt:videoId>futureVid11</yt:videoId><title>HOFCHURCHGLOBAL | DAY 16 EVENING - 40 DOT</title></entry></feed>',
+        );
+        final realRepo = RealLiveRepository(client: upcomingClient);
+        final upcomingStatus = await realRepo.getLiveStatus();
+        expect(upcomingStatus.isLive, isFalse);
+
+        // 2. Mixlr-only live broadcast must NOT leak an upcoming RSS video title/ID
+        final mixlrOnlyClient = _FakeLiveDioClient(
+          mixlrResponse: {
+            'is_live': true,
+            'broadcast_ids': ['12345'],
+            'current_broadcast': {'title': 'Prayer & Worship Live'},
+          },
+          youtubeLiveHtml: '<html>"status":"LIVE_STREAM_OFFLINE" "isUpcoming":true</html>',
+          youtubeRssXml:
+              '<feed><title>HoFChurchGlobal</title><entry><yt:videoId>futureVid11</yt:videoId><title>DAY 16 EVENING - 40 DOT</title></entry></feed>',
+        );
+        final mixlrStatus =
+            await RealLiveRepository(client: mixlrOnlyClient).getLiveStatus();
+        expect(mixlrStatus.isLive, isTrue);
+        expect(mixlrStatus.streamTitle, 'Prayer & Worship Live');
+        expect(mixlrStatus.youtubeVideoId, isNull);
+
+        // 3. Genuine YouTube on-air broadcast (`"isLiveNow":true` without upcoming/offline) returns liveNow
+        final activeYoutubeClient = _FakeLiveDioClient(
+          mixlrResponse: {'is_live': false},
+          youtubeLiveHtml:
+              '<html><head><link rel="canonical" href="https://www.youtube.com/watch?v=liveVid1234"><meta name="title" content="HOFCHURCHGLOBAL | Midweek Service Live"></head><body>"isLiveNow":true "status":"LIVE"</body></html>',
+          youtubeRssXml: '',
+        );
+        final activeYtStatus =
+            await RealLiveRepository(client: activeYoutubeClient).getLiveStatus();
+        expect(activeYtStatus.isLive, isTrue);
+        expect(activeYtStatus.youtubeVideoId, 'liveVid1234');
+        expect(activeYtStatus.streamTitle, 'Midweek Service Live');
+
+        // 4. Pre-fix bogus liveNow stored in LocalStorage gets sanitized once on initialize
+        await storage.setNotificationsJson(
+          jsonEncode([
+            AppNotification(
+              id: 'live_old_false',
+              type: AppNotificationType.liveNow,
+              title: 'Live Service Is On Air',
+              body: 'DAY 16 EVENING - 40 DOT',
+              createdAt: DateTime.utc(2026, 11, 16, 10, 56),
+              actionType: 'live',
+            ).toJson(),
+          ]),
+        );
+        await storage.setLastLiveAlertKey('live_old_false');
+
+        final sanitizedService = HofNotificationService(
+          storage: storage,
+          bridge: bridge,
+          liveRepository: realRepo,
+          nowProvider: () => DateTime.utc(2026, 11, 16, 15, 0),
+          enablePeriodicTimer: false,
+        );
+        await sanitizedService.initialize();
+        expect(
+          sanitizedService.notifications
+              .any((n) => n.id == 'live_old_false'),
+          isFalse,
+        );
+        expect(storage.hasNotifLiveFixV2Applied(), isTrue);
+        sanitizedService.dispose();
+      },
+    );
   });
+}
+
+class _FakeLiveDioClient extends DioClient {
+  final Map<String, dynamic> mixlrResponse;
+  final String youtubeLiveHtml;
+  final String youtubeRssXml;
+
+  _FakeLiveDioClient({
+    required this.mixlrResponse,
+    required this.youtubeLiveHtml,
+    required this.youtubeRssXml,
+  });
+
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    if (path.contains('api.mixlr.com')) return mixlrResponse;
+    if (path.contains('/live')) return youtubeLiveHtml;
+    if (path.contains('feeds/videos.xml')) return youtubeRssXml;
+    return null;
+  }
 }

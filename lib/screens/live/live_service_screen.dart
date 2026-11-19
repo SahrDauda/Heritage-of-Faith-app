@@ -13,6 +13,7 @@ import '../../core/services/repositories/live_repository.dart';
 import '../../core/services/repositories/messages_repository.dart';
 import '../../core/services/share/app_share.dart';
 import '../../core/services/storage/local_storage.dart';
+import '../../core/utils/screen_orientation.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
@@ -64,6 +65,7 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(ScreenOrientation.allowVideoRotation());
     _notifyLive = widget.storage?.getNotifyLiveServices() ?? true;
     _audioOnlyMode = widget.initialAudioOnly;
     widget.playerController.addListener(_onPlayerControllerChanged);
@@ -79,33 +81,45 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
-    widget.playerController.removeListener(_onPlayerControllerChanged);
+  void _disposeYoutubeController() {
     _youtubeController?.removeListener(_onYoutubeTick);
     _youtubeController?.dispose();
+    _youtubeController = null;
     _youtubeSync.reset();
+  }
+
+  @override
+  void dispose() {
+    unawaited(ScreenOrientation.lockPortrait());
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    widget.playerController.removeListener(_onPlayerControllerChanged);
+    _disposeYoutubeController();
     _countdownTimer?.cancel();
     super.dispose();
   }
+
+  bool _lastAudioBuffering = false;
+  String? _lastAudioError;
 
   void _onPlayerControllerChanged() {
     if (!mounted || !_audioOnlyMode) return;
     final pc = widget.playerController;
     final isOwnActive = pc.currentMessage?.id == _liveAudioMessageId;
     final nextPlaying = isOwnActive && pc.isPlaying;
+    final nextBuffering = isOwnActive && pc.isBuffering;
+    final nextError = isOwnActive ? pc.playbackErrorMessage : null;
     final nextDur = pc.duration.inSeconds > 0 ? pc.duration : _duration;
     if (nextPlaying != _isPlaying ||
+        nextBuffering != _lastAudioBuffering ||
+        nextError != _lastAudioError ||
         (pc.position.inSeconds - _position.inSeconds).abs() >= 1 ||
         nextDur.inSeconds != _duration.inSeconds ||
         pc.isMuted != _isMuted ||
         pc.speed != _playbackRate) {
       setState(() {
         _isPlaying = nextPlaying;
+        _lastAudioBuffering = nextBuffering;
+        _lastAudioError = nextError;
         if (isOwnActive) {
           _position = pc.position;
           _duration = nextDur;
@@ -142,23 +156,26 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
     }
   }
 
+  bool _isFullscreenExpanded = false;
+
   void _toggleOrientation() {
-    if (_youtubeController != null) {
-      _youtubeController!.toggleFullScreenMode();
+    final mediaSize = MediaQuery.sizeOf(context);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final isFullscreenStage = !_audioOnlyMode &&
+        (isLandscape && (mediaSize.height < 560 || _isFullscreenExpanded));
+    if (isFullscreenStage) {
+      _isFullscreenExpanded = false;
+      unawaited(ScreenOrientation.lockPortrait());
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     } else {
-      final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
-      if (isLandscape) {
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.portraitUp,
-          DeviceOrientation.portraitDown,
-        ]);
-      } else {
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]);
-      }
+      _isFullscreenExpanded = true;
+      unawaited(ScreenOrientation.forceLandscape());
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
     }
+    setState(() {});
   }
 
   Future<void> _loadLiveStatus() async {
@@ -212,6 +229,7 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
   Future<void> _switchToAudio() async {
     final pc = widget.playerController;
     _youtubeController?.pause();
+    _disposeYoutubeController();
     final msg = _buildLiveAudioMessage();
     _liveAudioMessageId = msg.id;
     if (pc.speed != _playbackRate) {
@@ -387,26 +405,43 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.hofColors;
+    final mediaSize = MediaQuery.sizeOf(context);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final isFullscreenStage = !_audioOnlyMode &&
+        _liveStatus.state == LiveState.liveNow &&
+        isLandscape &&
+        (mediaSize.height < 560 || _isFullscreenExpanded);
+    final isTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    final playerWidget = (!isTest && _youtubeController != null)
+        ? YoutubePlayer(
+            controller: _youtubeController!,
+            showVideoProgressIndicator: false,
+          )
+        : null;
 
-    if (_youtubeController != null) {
-      return YoutubePlayerBuilder(
-        onExitFullScreen: () {
-          SystemChrome.setPreferredOrientations([
-            DeviceOrientation.portraitUp,
-            DeviceOrientation.portraitDown,
-          ]);
+    if (isFullscreenStage) {
+      return PopScope(
+        canPop: true,
+        onPopInvokedWithResult: (didPop, result) {
+          unawaited(ScreenOrientation.lockPortrait());
+          unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
         },
-        player: YoutubePlayer(
-          controller: _youtubeController!,
-          showVideoProgressIndicator: false,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: SafeArea(
+            child: _buildLiveNowPlayer(
+              context,
+              colors,
+              playerWidget: playerWidget,
+              expandToFill: true,
+            ),
+          ),
         ),
-        builder: (context, player) {
-          return _buildScaffold(context, colors, playerWidget: player);
-        },
       );
     }
 
-    return _buildScaffold(context, colors);
+    return _buildScaffold(context, colors, playerWidget: playerWidget);
   }
 
   Widget _buildScaffold(
@@ -450,10 +485,8 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
     return PopScope(
       canPop: true,
       onPopInvokedWithResult: (didPop, result) {
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.portraitUp,
-          DeviceOrientation.portraitDown,
-        ]);
+        unawaited(ScreenOrientation.lockPortrait());
+        unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
       },
       child: Scaffold(
         backgroundColor: colors.bg,
@@ -464,10 +497,8 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
             icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
             tooltip: 'Back',
             onPressed: () {
-              SystemChrome.setPreferredOrientations([
-                DeviceOrientation.portraitUp,
-                DeviceOrientation.portraitDown,
-              ]);
+              unawaited(ScreenOrientation.lockPortrait());
+              unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
               Navigator.of(context).pop();
             },
           ),
@@ -641,11 +672,14 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
     BuildContext context,
     HOFColors colors, {
     Widget? playerWidget,
+    bool expandToFill = false,
   }) {
     final videoId = _liveStatus.youtubeVideoId ?? '';
     final thumbUrl = videoId.isNotEmpty
         ? 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg'
         : '';
+    final pc = widget.playerController;
+    final isOwnAudio = pc.currentMessage?.id == _liveAudioMessageId;
 
     return InCardMediaPlayer(
       youtubeController: _youtubeController,
@@ -656,6 +690,10 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
       showLiveDot: _liveStatus.isLive,
       isAudioMode: _audioOnlyMode,
       isPlaying: _isPlaying,
+      isBuffering: _audioOnlyMode && isOwnAudio && pc.isBuffering,
+      errorMessage:
+          _audioOnlyMode && isOwnAudio ? pc.playbackErrorMessage : null,
+      expandToFill: expandToFill,
       isMuted: _isMuted,
       playbackRate: _playbackRate,
       position: _position,
@@ -667,6 +705,7 @@ class _LiveServiceScreenState extends State<LiveServiceScreen> {
       onCyclePlaybackRate: _cyclePlaybackRate,
       onToggleMute: _toggleMute,
       onToggleAudioMode: _toggleAudioMode,
+      onMinimize: expandToFill ? _toggleOrientation : null,
       onFullscreen: _toggleOrientation,
     );
   }

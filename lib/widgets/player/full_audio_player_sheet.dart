@@ -201,16 +201,55 @@ class FullAudioPlayerSheet extends StatelessWidget {
               if (playerController.playbackErrorMessage != null) ...[
                 const SizedBox(height: AppSpacing.s8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: colors.surfaceAlt,
                     borderRadius: AppRadii.borderSm,
                     border: Border.all(color: colors.border),
                   ),
-                  child: Text(
-                    playerController.playbackErrorMessage!,
-                    style: AppTypography.caption(color: colors.textSecondary),
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        playerController.playbackErrorMessage!,
+                        style: AppTypography.caption(color: colors.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                      if ((message.hasVideo || message.youtubeVideoId.isNotEmpty) &&
+                          downloadManager != null) ...[
+                        const SizedBox(height: AppSpacing.s8),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          onPressed: () {
+                            final resumeAt = playerController.position;
+                            final navigator = Navigator.of(context);
+                            navigator.pop();
+                            navigator.push(
+                              MaterialPageRoute(
+                                builder: (_) => VideoPlayerScreen(
+                                  message: message,
+                                  playerController: playerController,
+                                  downloadManager: downloadManager!,
+                                  messagesRepository: messagesRepository,
+                                  storage: storage ?? playerController.storage,
+                                  initialPosition: resumeAt > Duration.zero
+                                      ? resumeAt
+                                      : null,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: Icon(LucideIcons.video, size: 15, color: colors.brand),
+                          label: Text(
+                            'Watch Video Instead',
+                            style: AppTypography.labelSmall(color: colors.brand),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

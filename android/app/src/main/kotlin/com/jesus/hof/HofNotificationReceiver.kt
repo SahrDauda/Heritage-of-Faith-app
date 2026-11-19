@@ -1,4 +1,4 @@
-package com.example.hofapp
+package com.jesus.hof
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

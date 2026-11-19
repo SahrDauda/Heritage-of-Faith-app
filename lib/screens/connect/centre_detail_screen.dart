@@ -6,8 +6,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/phone_dialer.dart';
 import '../../widgets/common/hof_location_map.dart';
 import '../../widgets/dialogs/external_link_sheet.dart';
+import 'centre_directions_screen.dart';
 import 'locations_map_screen.dart';
 
 class CentreDetailScreen extends StatelessWidget {
@@ -19,20 +21,16 @@ class CentreDetailScreen extends StatelessWidget {
   });
 
   void _getDirections(BuildContext context) {
-    ExternalLinkSheet.show(
-      context,
-      url: centre.googleMapsDirectionsUrl,
-      destinationName: '${centre.name} on Maps',
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CentreDirectionsScreen(centre: centre),
+      ),
     );
   }
 
-  void _callPhone(BuildContext context, String rawPhone, {String? label}) {
+  void _callPhone(BuildContext context, String rawPhone) {
     if (rawPhone.isNotEmpty) {
-      ExternalLinkSheet.show(
-        context,
-        url: 'tel:${rawPhone.replaceAll(' ', '')}',
-        destinationName: label ?? centre.name,
-      );
+      PhoneDialer.call(context, rawPhone);
     }
   }
 

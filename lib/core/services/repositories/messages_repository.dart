@@ -1,6 +1,8 @@
 import '../../models/message.dart';
 import '../../models/series.dart';
 
+export '../audio/audio_playability.dart';
+
 abstract class MessagesRepository {
   Future<Message> getLatestMessage();
   Future<List<Series>> getRecentSeries();
@@ -14,5 +16,8 @@ abstract class MessagesRepository {
     String? speaker,
   });
   Future<List<Message>> searchMessages(String query);
+
+  /// Whether [message] has an available, playable audio source right now.
+  bool isAudioPlayable(Message message);
 }
 

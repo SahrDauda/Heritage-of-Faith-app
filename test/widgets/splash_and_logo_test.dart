@@ -36,7 +36,7 @@ void main() {
     expect(darkImg.colorBlendMode, BlendMode.srcIn);
   });
 
-  testWidgets('SplashScreen keeps fixed deep navy background & white logo in Light and Dark themes', (tester) async {
+  testWidgets('SplashScreen uses studio backdrop with minimalist logo fallback and zero text in Light and Dark themes', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = LocalStorage(prefs);
@@ -83,7 +83,7 @@ void main() {
           matching: find.byType(Scaffold),
         ),
       );
-      expect(scaffold.backgroundColor, AppColors.lightBrandDark);
+      expect(scaffold.backgroundColor, AppColors.splashStudioBg);
 
       final splashImg = tester.widget<Image>(
         find.descendant(
@@ -91,14 +91,20 @@ void main() {
           matching: find.byType(Image),
         ),
       );
-      expect(splashImg.color, AppColors.white);
-      expect(find.text('Grace and Peace.'), findsOneWidget);
-      expect(find.text('Heritage of Faith Church'), findsOneWidget);
+      expect(splashImg.color, AppColors.lightBrandDark);
+      expect(find.text('Grace and Peace.'), findsNothing);
+      expect(find.text('Heritage of Faith Church'), findsNothing);
       expect(tester.takeException(), isNull);
 
-      // Flush navigation timer cleanly before next iteration
-      await tester.pump(const Duration(milliseconds: 1600));
-      await tester.pumpAndSettle();
+      // Verify tap skips splash cleanly (first iteration skips via tap; second flushes timer)
+      if (mode == ThemeMode.light) {
+        await tester.tap(find.byType(SplashScreen));
+        await tester.pumpAndSettle();
+        expect(find.byType(SplashScreen), findsNothing);
+      } else {
+        await tester.pump(const Duration(milliseconds: 1600));
+        await tester.pumpAndSettle();
+      }
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     }
